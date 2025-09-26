@@ -1,0 +1,289 @@
+/* /app/static/css/auth.css - FINAL VERSION (modified as requested) */
+
+/* Override base styles for full-width content */
+main {
+    padding-top: 0 !important;
+}
+
+main>.container {
+    max-width: 100%;
+    padding: 0;
+}
+
+:root {
+    --orange: #ff6f00;
+    --navy-blue: #0d2a4c;
+    --white: #ffffff;
+    --text-color: #333;
+    --light-gray: #f8f9fa;
+    --border-color: #dee2e6;
+    --border-radius: 10px;
+    --shadow-3d: 0 18px 50px rgba(11, 22, 35, 0.12);
+}
+
+/* container */
+.auth-container {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: calc(100vh - 80px);
+    padding: 2rem 1rem;
+    background-color: var(--light-gray);
+}
+
+/* card */
+.auth-wrapper {
+    width: 100%;
+    max-width: 640px;
+    background-color: var(--white);
+    border-radius: var(--border-radius);
+    box-shadow: var(--shadow-3d);
+    overflow: hidden;
+    transform: translateY(0);
+    transition: transform 0.28s cubic-bezier(.2, .9, .2, 1), box-shadow 0.28s ease;
+    border: 1px solid rgba(18, 24, 31, 0.03);
+    padding-bottom: 18px;
+}
+
+.auth-wrapper:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 30px 80px rgba(11, 22, 35, 0.14);
+}
+
+/* top image centered */
+.auth-art-header {
+    width: 100%;
+    padding: 28px 20px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(180deg, rgba(255, 111, 0, 0.03), rgba(13, 42, 76, 0.02));
+}
+
+.auth-art-header img {
+    max-height: 140px;
+    width: auto;
+    display: block;
+}
+
+/* form area */
+.auth-form-container {
+    padding: 18px 36px 28px 36px;
+}
+
+.form-wrapper {
+    width: 100%;
+}
+
+/* tabs (signin/signup) */
+.auth-tabs {
+    display: flex;
+    justify-content: center;
+    gap: 28px;
+    border-bottom: 1px solid var(--border-color);
+    margin-bottom: 20px;
+    padding-bottom: 6px;
+}
+
+.auth-tabs a {
+    text-decoration: none;
+    color: #6c757d;
+    padding-bottom: 10px;
+    font-size: 1.12rem;
+    font-weight: 600;
+    position: relative;
+    cursor: pointer;
+}
+
+.auth-tabs a.active {
+    color: var(--text-color);
+}
+
+.auth-tabs a.active::after {
+    content: '';
+    position: absolute;
+    bottom: -8px;
+    left: 0;
+    width: 100%;
+    height: 3px;
+    background-color: var(--orange);
+    border-radius: 3px;
+}
+
+/* form groups */
+.form-group {
+    margin-bottom: 1.05rem;
+}
+
+.form-group label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 0.45rem;
+    color: var(--text-color);
+    font-size: 0.94rem;
+}
+
+.form-control {
+    background-color: #fbfdff;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 12px 14px;
+    transition: all 0.18s ease-in-out;
+    font-size: 0.95rem;
+}
+
+.form-control:focus {
+    background-color: var(--white);
+    border-color: var(--orange);
+    box-shadow: 0 6px 22px rgba(255, 111, 0, 0.08);
+    outline: none;
+}
+
+.form-control.is-invalid {
+    border-color: #dc3545;
+}
+
+/* inline invalid message */
+.invalid-feedback {
+    display: none;
+    margin-top: 6px;
+    font-size: .88rem;
+    color: #dc3545;
+}
+
+.was-validated .form-control:invalid~.invalid-feedback {
+    display: block;
+}
+
+/* password toggle */
+.password-wrapper {
+    position: relative;
+}
+
+#toggle-password {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    transform: translateY(-50%);
+    cursor: pointer;
+    color: #6c757d;
+    font-size: 1.05rem;
+}
+
+/* captcha row */
+.captcha-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* captcha (no strikethrough) */
+.captcha-image {
+    padding: 8px 14px;
+    background-color: var(--navy-blue);
+    color: var(--white);
+    border-radius: 8px;
+    font-family: 'Courier New', Courier, monospace;
+    font-weight: 700;
+    font-size: 1.1rem;
+    letter-spacing: 2px;
+    user-select: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 110px;
+    height: 44px;
+    box-shadow: 0 6px 20px rgba(13, 42, 76, 0.12);
+}
+
+/* removed ::before wavy strike-off as requested */
+
+/* captcha refresh */
+.captcha-refresh {
+    background: none;
+    border: none;
+    font-size: 1.25rem;
+    cursor: pointer;
+    color: #6c757d;
+    transition: transform 0.25s ease;
+    padding: 6px;
+    border-radius: 8px;
+}
+
+.captcha-refresh:hover {
+    transform: rotate(180deg);
+    color: var(--orange);
+}
+
+/* big 3D buttons */
+.btn-auth {
+    display: inline-block;
+    background: linear-gradient(180deg, #ff7a00, var(--orange));
+    color: #fff;
+    padding: 12px 22px;
+    border-radius: 10px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 8px 0 #c05300, 0 18px 50px rgba(255, 111, 0, 0.12);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+    width: 100%;
+    text-transform: uppercase;
+}
+
+.btn-auth:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 0 #c05300, 0 28px 70px rgba(255, 111, 0, 0.14);
+    opacity: 0.98;
+}
+
+.btn-auth:active {
+    transform: translateY(2px);
+    box-shadow: 0 4px 0 #c05300, 0 8px 22px rgba(255, 111, 0, 0.12);
+}
+
+/* small links row */
+.form-links {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 14px;
+    font-size: 0.92rem;
+}
+
+.form-links a {
+    color: var(--orange);
+    text-decoration: none;
+    font-weight: 600;
+}
+
+/* grid for multicol */
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    /* by default 2 columns (some templates may override) */
+    gap: 12px;
+}
+
+/* role selector removed as "buttons" — replaced by inline select in form (frontend) */
+
+/* responsive */
+@media (max-width: 768px) {
+    .auth-form-container {
+        padding: 14px 20px 22px 20px;
+    }
+
+    .form-row {
+        grid-template-columns: 1fr;
+    }
+
+    .auth-wrapper {
+        margin: 12px;
+    }
+
+    .captcha-image {
+        min-width: 100px;
+        height: 40px;
+        font-size: 1rem;
+    }
+}

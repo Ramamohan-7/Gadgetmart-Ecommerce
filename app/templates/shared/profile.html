@@ -1,0 +1,304 @@
+{% if session.get('role') == 'admin'  %}
+    {% extends "admin/base2.html" %}  
+{% elif session.get('role') == 'buyer' %}
+    {% extends "base4.html" %}
+{% else %}
+    {% extends "seller/base3.html" %}      
+{% endif %}
+
+
+{% block title %}My Profile{% endblock %}
+{% block styles %}{{ super() }}
+<style>
+  /* All styles from previous correct answer are reused here */
+  :root {
+    --profile-primary: #001f4d;
+    --profile-accent: #ff6600;
+  }
+
+  .profile-page-container {
+    font-family: 'Roboto', sans-serif;
+    background: linear-gradient(180deg, #ffffff 0%, #fff3e6 100%);
+    padding: 2rem;
+    border-radius: 16px;
+  }
+
+  .profile-card {
+    background-color: #fff;
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(0, 31, 77, 0.08);
+    border: 1px solid #f0f0f0;
+    opacity: 0;
+    transform: translateY(20px);
+    animation: fadeInUp 0.6s 0.2s forwards;
+  }
+
+  @keyframes fadeInUp {
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .profile-sidebar {
+    padding: 40px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: start;
+    border-right: 1px solid #f0f0f0;
+    height: 100%;
+  }
+
+  .profile-picture-wrapper {
+    width: 180px;
+    height: 180px;
+    margin-bottom: 20px;
+  }
+
+  .profile-picture {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+    border: 5px solid var(--profile-primary);
+  }
+
+  .profile-name {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--profile-primary);
+  }
+
+  .profile-role {
+    font-size: 1.1rem;
+    font-style: italic;
+    color: var(--profile-accent);
+    margin-top: 5px;
+    margin-bottom: 25px;
+  }
+
+  .profile-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    width: 100%;
+    max-width: 220px;
+  }
+
+  .profile-btn {
+    display: inline-block;
+    padding: 12px 20px;
+    border-radius: 12px;
+    text-decoration: none;
+    font-weight: 500;
+    text-align: center;
+  }
+
+  .profile-btn.primary {
+    background-color: var(--profile-primary);
+    color: #fff;
+  }
+
+  .profile-btn.secondary {
+    border: 2px solid var(--profile-primary);
+    color: var(--profile-primary);
+  }
+
+  .profile-btn i {
+    margin-right: 8px;
+  }
+
+  .profile-details-main {
+    padding: 40px;
+  }
+
+  .details-header {
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: var(--profile-primary);
+    margin-bottom: 30px;
+  }
+
+  .detail-section {
+    margin-bottom: 30px;
+  }
+
+  .detail-label {
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: var(--profile-accent);
+    margin-bottom: 10px;
+  }
+
+  .detail-value {
+    font-size: 1rem;
+    color: var(--profile-primary);
+    background-color: #f8f9fa;
+    border-radius: 12px;
+    padding: 15px 20px;
+    border: 1px solid #eee;
+  }
+
+  .status-badge {
+    padding: 0.4em 0.8em;
+    font-size: 0.85em;
+    border-radius: 50rem;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="profile-page-container">
+  <div class="profile-card">
+    <div class="row g-0">
+      <div class="col-lg-4">
+        <div class="profile-sidebar">
+          <div class="profile-picture-wrapper"><img
+              src="{{ url_for('static', filename=session.get('profile_image', 'images/default-avatar.jpg')) }}"
+              alt="Profile Picture" class="profile-picture"></div>
+          <h2 class="profile-name">{{ profile.full_name or 'User' }}</h2>
+          <p class="profile-role">{{ profile.role | capitalize if profile.role else 'Role' }}</p>
+          <div class="profile-actions">
+            <a href="{{ url_for('auth.edit_profile') }}" class="profile-btn primary"><i class="bi bi-pencil-square"></i>
+              Edit Profile</a>
+            <a href="{{url_for('auth.change_password')}}" class="profile-btn secondary"><i
+                class="bi bi-shield-lock"></i> Change Password</a>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-8">
+        <div class="profile-details-main">
+          <h1 class="details-header">Profile Information</h1>
+          <div class="row g-4">
+            <!-- Common Details -->
+            <div class="col-md-6">
+              <div class="detail-section">
+                <p class="detail-label">Full Name</p>
+                <div class="detail-value">{{ profile.full_name or 'Not set' }}</div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="detail-section">
+                <p class="detail-label">Email Address</p>
+                <div class="detail-value">{{ profile.email or 'Not set' }}</div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="detail-section">
+                <p class="detail-label">Gender</p>
+                <div class="detail-value">{{ profile.gender or 'Not set' }}</div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="detail-section">
+                <p class="detail-label">Member Since</p>
+                <div class="detail-value">{{ profile.created_at.strftime('%B %d, %Y') if profile.created_at else 'N/A'
+                  }}</div>
+              </div>
+            </div>
+
+            <!-- Role-Specific Details -->
+            {% if profile.role == 'seller' %}
+            <div class="col-md-6">
+              <div class="detail-section">
+                <p class="detail-label">Business Name</p>
+                <div class="detail-value">{{ profile.business_name or 'Not set' }}</div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="detail-section">
+                <p class="detail-label">Verification Status</p>
+                <div class="detail-value">...</div>
+              </div>
+            </div>
+            <div class="col-12">
+              <div class="detail-section">
+                <p class="detail-label">Business Address</p>
+                <div class="detail-value">{{ profile.business_address or 'Not set' }}</div>
+              </div>
+            </div>
+            <div class="col-12">
+              <div class="detail-section">
+                <p class="detail-label">Business Description</p>
+                <div class="detail-value" style="min-height: 80px;">{{ profile.business_description or 'No description
+                  provided.' }}</div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="detail-section">
+                <p class="detail-label">Country</p>
+                <div class="detail-value">{{ profile.country_name or 'Not set' }}</div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="detail-section">
+                <p class="detail-label">State</p>
+                <div class="detail-value">{{ profile.state_name or 'Not set' }}</div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="detail-section">
+                <p class="detail-label">City</p>
+                <div class="detail-value">{{ profile.business_city or 'Not set' }}</div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="detail-section">
+                <p class="detail-label">ZIP Code</p>
+                <div class="detail-value">{{ profile.business_zip_code or 'Not set' }}</div>
+              </div>
+            </div>
+            {% elif profile.role == 'buyer' %}
+            <div class="col-md-6">
+              <div class="detail-section">
+                <p class="detail-label">Total Orders Placed</p>
+                <div class="detail-value">{{ profile.total_orders or 0 }}</div>
+              </div>
+            </div>
+            <div class="col-12">
+              <div class="detail-section">
+                <p class="detail-label">Default Address</p>
+                <div class="detail-value">{{ profile.default_address or 'Not set' }}</div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="detail-section">
+                <p class="detail-label">Country</p>
+                <div class="detail-value">{{ profile.country_name or 'Not set' }}</div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="detail-section">
+                <p class="detail-label">State</p>
+                <div class="detail-value">{{ profile.state_name or 'Not set' }}</div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="detail-section">
+                <p class="detail-label">City</p>
+                <div class="detail-value">{{ profile.default_city or 'Not set' }}</div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="detail-section">
+                <p class="detail-label">ZIP Code</p>
+                <div class="detail-value">{{ profile.default_zip_code or 'Not set' }}</div>
+              </div>
+            </div>
+            {% elif profile.role == 'admin' %}
+            <div class="col-md-6">
+              <div class="detail-section">
+                <p class="detail-label">Access Level</p>
+                <div class="detail-value"><span class="status-badge"
+                    style="background-color: var(--profile-primary); color: white;">Superuser</span></div>
+              </div>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,17 @@
+<!-- Order notification email template -->
+{% extends "emails/base_email.html" %}
+{% block content %}
+<h2 style="color: #333333;">Your Order #{{ order.order_number }} has been {{ order.status }}!</h2>
+<p style="color: #555555; line-height: 1.6;">
+    Hello {{ buyer_name }},
+</p>
+<p style="color: #555555; line-height: 1.6;">
+    We're writing to let you know that the status of your recent order has been updated.
+</p>
+<p style="color: #555555; line-height: 1.6;">
+    <strong>New Status:</strong> {{ order.status.title() }}
+</p>
+<p style="text-align: center; margin-top: 30px;">
+    <a href="{{ url_for('buyer.order_detail', order_id=order.order_id, _external=True) }}" style="background-color: #007bff; color: #ffffff; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">View Order Details</a>
+</p>
+{% endblock %}

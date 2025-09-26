@@ -1,0 +1,269 @@
+{% extends "base.html" %}
+{% block title %}Sign Up{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+  <div class="auth-wrapper">
+    <!-- Logo / Art -->
+    <div class="auth-art-header">
+      <img src="{{ url_for('static', filename='images/login-art.png') }}" alt="Sign Up Art">
+    </div>
+
+    <!-- Form -->
+    <div class="auth-form-container">
+      <div class="form-wrapper">
+
+        <!-- Tabs -->
+        <div class="auth-tabs">
+          <a href="{{ url_for('auth.login') }}">Sign In</a>
+          <a href="{{ url_for('auth.register') }}" class="active">Sign Up</a>
+        </div>
+
+        <!-- Flash messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <form method="POST" action="{{ url_for('auth.register') }}">
+          <!-- Hidden role field -->
+          <input type="hidden" name="role" id="role" value="buyer">
+
+          <!-- Buyer + Seller common fields -->
+          <div class="form-group">
+            <label for="full_name">Full Name</label>
+            <input type="text" name="full_name" id="full_name" class="form-control" placeholder="Enter your full name" required>
+          </div>
+
+          <div class="form-group">
+            <label for="email">Email Address</label>
+            <input type="email" name="email" id="email" class="form-control" placeholder="Enter your email" required>
+          </div>
+
+          <div class="form-group">
+            <label for="phone">Phone Number</label>
+            <input type="text" name="phone" id="phone" class="form-control" placeholder="Enter your phone number" required>
+          </div>
+
+          <div class="form-group password-wrapper">
+            <label for="password">Password</label>
+            <input type="password" name="password" id="password" class="form-control" placeholder="Enter your password" required>
+            <i class="bi bi-eye" id="toggle-password"></i>
+          </div>
+
+          <!-- Buyer fields -->
+          <div id="buyer-fields">
+            <div class="form-group">
+              <label for="default_address">Address</label>
+              <input type="text" name="default_address" id="default_address" class="form-control" placeholder="Enter your address">
+            </div>
+
+            <div class="form-group">
+              <label for="country">Country</label>
+              <select name="country" id="country" class="form-control" >
+                <option value="">Select Country</option>
+                {% for code, name in countries.items() %}
+                  <option value="{{ code }}">{{ name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="state">State</label>
+              <select name="state" id="state" class="form-control" >
+                <option value="">Select State</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="city">City</label>
+              <select name="city" id="city" class="form-control" >
+                <option value="">Select City</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="zip_code">Zip Code</label>
+              <input type="text" name="zip_code" id="zip_code" class="form-control" placeholder="Enter zip code">
+            </div>
+          </div>
+
+          <!-- Seller fields (hidden by default) -->
+          <div id="seller-fields" style="display:none;">
+            <div class="form-group">
+              <label for="business_name">Business Name</label>
+              <input type="text" name="business_name" id="business_name" class="form-control" placeholder="Enter business name">
+            </div>
+
+            <div class="form-group">
+              <label for="business_address">Business Address</label>
+              <input type="text" name="business_address" id="business_address" class="form-control" placeholder="Enter business address">
+            </div>
+
+            <div class="form-group">
+              <label for="business_country">Country</label>
+              <select name="business_country" id="business_country" class="form-control">
+                <option value="">Select Country</option>
+                {% for code, name in countries.items() %}
+                  <option value="{{ code }}">{{ name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="business_state">State</label>
+              <select name="business_state" id="business_state" class="form-control">
+                <option value="">Select State</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="business_city">City</label>
+              <select name="business_city" id="business_city" class="form-control">
+                <option value="">Select City</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="tax_id">Tax ID</label>
+              <input type="text" name="tax_id" id="tax_id" class="form-control" placeholder="Enter tax ID">
+            </div>
+
+            <div class="form-group">
+              <label for="website_url">Website URL</label>
+              <input type="url" name="website_url" id="website_url" class="form-control" placeholder="Enter website URL">
+            </div>
+          </div>
+
+          <!-- Button -->
+          <div class="d-grid">
+            <!-- <input type="submit" value="TEST SUBMIT"> -->
+            <button type="submit" class="btn-auth">CREATE ACCOUNT</button>
+          </div>
+        </form>
+
+        <!-- Links -->
+        <div class="form-links">
+          <a href="#" id="toggle-role">Register as Seller</a>
+          <a href="{{ url_for('auth.login') }}">Already have an account?</a>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById("role").value
+
+document.addEventListener("DOMContentLoaded", function() {
+  const roleInput = document.getElementById("role");
+  const toggleRole = document.getElementById("toggle-role");
+
+  const buyerCountry = document.getElementById("country");
+  const buyerState = document.getElementById("state");
+  const buyerCity = document.getElementById("city");
+
+  const sellerCountry = document.getElementById("business_country");
+  const sellerState = document.getElementById("business_state");
+  const sellerCity = document.getElementById("business_city");
+
+  toggleRole.addEventListener("click", function(e) {
+  e.preventDefault();
+  const sellerFields = document.getElementById("seller-fields");
+  const buyerFields = document.getElementById("buyer-fields");
+  const businessName = document.getElementById("business_name");
+  const businessAddress = document.getElementById("business_address");
+
+  if (roleInput.value === "buyer") {
+    // Switch to seller
+    roleInput.value = "seller";
+    buyerFields.style.display = "none";
+    sellerFields.style.display = "block";
+    toggleRole.textContent = "Register as Buyer";
+
+    // make seller fields required
+    if (businessName) businessName.required = true;
+    if (businessAddress) businessAddress.required = true;
+
+  } else {
+    // Switch to buyer
+    roleInput.value = "buyer";
+    buyerFields.style.display = "block";
+    sellerFields.style.display = "none";
+    toggleRole.textContent = "Register as Seller";
+
+    // remove required from seller fields
+    if (businessName) businessName.required = false;
+    if (businessAddress) businessAddress.required = false;
+  }
+});
+
+
+  // --- Fetch states & cities ---
+  function fetchStates(countryCode, stateSelect) {
+    if (!countryCode) {
+      stateSelect.innerHTML = "<option value=''>Select State</option>";
+      return;
+    }
+    fetch(`/api/states/${countryCode}`)
+      .then(res => res.json())
+      .then(data => {
+        stateSelect.innerHTML = "<option value=''>Select State</option>";
+        data.forEach(s => {
+          stateSelect.innerHTML += `<option value="${s.state_code}">${s.name}</option>`;
+        });
+      })
+      .catch(err => console.error("Failed to fetch states:", err));
+  }
+
+  function fetchCities(countryCode, stateCode, citySelect) {
+    if (!countryCode || !stateCode) {
+      citySelect.innerHTML = "<option value=''>Select City</option>";
+      return;
+    }
+    fetch(`/api/cities/${countryCode}/${stateCode}`)
+      .then(res => res.json())
+      .then(data => {
+        citySelect.innerHTML = "<option value=''>Select City</option>";
+        data.forEach(c => {
+          citySelect.innerHTML += `<option value="${c.name}">${c.name}</option>`;
+        });
+      })
+      .catch(err => console.error("Failed to fetch cities:", err));
+  }
+
+  // --- Buyer ---
+  if (buyerCountry && buyerState && buyerCity) {
+    buyerCountry.addEventListener("change", function() {
+      fetchStates(this.value, buyerState);
+      buyerCity.innerHTML = "<option value=''>Select City</option>";
+    });
+    buyerState.addEventListener("change", function() {
+      fetchCities(buyerCountry.value, this.value, buyerCity);
+    });
+  }
+
+  // --- Seller ---
+  if (sellerCountry && sellerState && sellerCity) {
+    sellerCountry.addEventListener("change", function() {
+      fetchStates(this.value, sellerState);
+      sellerCity.innerHTML = "<option value=''>Select City</option>";
+    });
+    sellerState.addEventListener("change", function() {
+      fetchCities(sellerCountry.value, this.value, sellerCity);
+    });
+  }
+});
+</script>
+
+{% endblock %}

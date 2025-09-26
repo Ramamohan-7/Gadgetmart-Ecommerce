@@ -1,0 +1,498 @@
+{% extends "base.html" %}
+{% block title %}Search Products{% endblock %}
+
+{% block styles %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+<style>
+    /* Styling for the new search page layout */
+    .filter-sidebar {
+        background-color: #f8f9fa;
+        border-radius: 12px;
+        padding: 1.5rem;
+    }
+
+    .filter-section {
+        border-bottom: 1px solid #e0e5ec;
+        padding-bottom: 1.5rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .filter-section:last-child {
+        border-bottom: none;
+        margin-bottom: 0;
+    }
+
+    .filter-title {
+        font-weight: 600;
+        font-size: 1.1rem;
+        color: #001f4d;
+    }
+
+    .category-list .form-check {
+        margin-bottom: 0.5rem;
+    }
+
+    .category-count {
+        font-size: 0.8rem;
+        color: #6c757d;
+    }
+
+    .price-slider-inputs {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 1rem;
+    }
+
+    .sort-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: #f8f9fa;
+        padding: 0.75rem 1.5rem;
+        border-radius: 12px;
+        margin-bottom: 2rem;
+    }
+
+    #product-results-grid.loading {
+        opacity: 0.5;
+        transition: opacity 0.3s ease;
+    }
+
+    /* Product card adjustments for consistent height/width */
+    .product-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+        gap: 1.5rem;
+    }
+
+    .product-card {
+        display: flex;
+        flex-direction: column;
+        border: 1px solid #e9ecef;
+        border-radius: 0.5rem;
+        transition: box-shadow 0.3s ease;
+        height: 100%;
+        /* Ensures all cards are the same height */
+        position: relative;
+    }
+
+    .product-card:hover {
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .product-card img {
+        width: 100%;
+        height: 200px;
+        object-fit: contain;
+        border-bottom: 1px solid #e9ecef;
+        padding: 1rem;
+    }
+
+    .product-card-body {
+        padding: 1rem;
+        flex-grow: 1;
+        /* Pushes content to the bottom */
+        display: flex;
+        flex-direction: column;
+    }
+
+    .product-card-title {
+        font-size: 1rem;
+        font-weight: 600;
+        color: #001f4d;
+    }
+
+    .product-card-price {
+        font-size: 1.1rem;
+        color: #dc3545;
+        font-weight: 700;
+        margin-top: auto;
+    }
+
+    /* Wishlist button styling */
+    .wishlist-btn {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        background-color: rgba(255, 255, 255, 0.8);
+        border: none;
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background-color 0.2s ease, transform 0.2s ease;
+        z-index: 10;
+        /* Ensures the button is on top */
+    }
+
+    .wishlist-btn:hover {
+        background-color: rgba(255, 255, 255, 1);
+        transform: scale(1.1);
+    }
+
+    .wishlist-btn i {
+        font-size: 1.2rem;
+        color: #6c757d;
+    }
+
+    .wishlist-btn .bi-heart-fill {
+        color: #dc3545;
+        /* Red color for liked state */
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+    <div class="row g-4">
+        <div class="col-lg-3">
+            <aside class="filter-sidebar">
+                <div class="filter-section">
+                    <h5 class="filter-title mb-3">Categories</h5>
+                    <div id="category-filter">
+                        {% for cat in categories %}
+                        <div class="form-check">
+                            <input class="form-check-input filter-checkbox" type="checkbox"
+                                value="{{ cat.category_id }}" id="cat-{{ cat.category_id }}">
+                            <label class="form-check-label" for="cat-{{ cat.category_id }}">
+                                {{ cat.name }} <span class="category-count">({{ cat.product_count }})</span>
+                            </label>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="filter-section">
+                    <h5 class="filter-title mb-3">Price Range</h5>
+                    <div class="price-slider-inputs">
+                        <span id="min-price-display">₹0</span>
+                        <span id="max-price-display">₹{{ "%.0f"|format(max_price) }}</span>
+                    </div>
+                    <input type="range" class="form-range" id="price-range-slider" min="0" max="{{ max_price }}"
+                        value="{{ max_price }}">
+                </div>
+
+                <div class="filter-section">
+                    <h5 class="filter-title mb-3">Brands</h5>
+                    <div id="brand-filter">
+                        {% for brand in brands %}
+                        <div class="form-check">
+                            <input class="form-check-input filter-checkbox" type="checkbox" value="{{ brand.name }}"
+                                id="brand-{{ loop.index }}">
+                            <label class="form-check-label" for="brand-{{ loop.index }}">{{ brand.name }}</label>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="filter-section">
+                    <h5 class="filter-title mb-3">Ratings</h5>
+                    <div class="form-check"><input type="radio" name="rating" value="4"> ★★★★ & up</div>
+                    <div class="form-check"><input type="radio" name="rating" value="3"> ★★★ & up</div>
+                    <div class="form-check"><input type="radio" name="rating" value="2"> ★★ & up</div>
+                </div>
+
+                <div class="filter-section">
+                    <h5 class="filter-title mb-3">Availability</h5>
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input filter-checkbox" value="in_stock" id="in-stock">
+                        <label class="form-check-label" for="in-stock">In Stock</label>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <div class="col-lg-9">
+            <div class="sort-bar">
+                <span id="results-count" class="text-muted">Loading results...</span>
+                <div class="d-flex align-items-center gap-2">
+                    <label class="form-label mb-0 small">Sort by:</label>
+                    <select id="sort-by" class="form-select form-select-sm">
+                        <option value="newest" selected>Newest Arrivals</option>
+                        <option value="price_asc">Price: Low to High</option>
+                        <option value="price_desc">Price: High to Low</option>
+                    </select>
+                </div>
+            </div>
+            <div class="product-grid" id="product-results-grid">
+                <div class="text-center p-5">
+                    <div class="spinner-border text-primary"></div>
+                </div>
+            </div>
+            <nav class="mt-4 d-flex justify-content-center">
+                <ul class="pagination" id="pagination-container"></ul>
+            </nav>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+{{ super() }}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const productGrid = document.getElementById('product-results-grid');
+        const paginationContainer = document.getElementById('pagination-container');
+        const resultsCountEl = document.getElementById('results-count');
+        const categoryCheckboxes = document.querySelectorAll('#category-filter input');
+        const brandCheckboxes = document.querySelectorAll('#brand-filter input');
+        const ratingRadios = document.querySelectorAll('input[name="rating"]');
+        const inStockCheckbox = document.getElementById('in-stock');
+        const priceSlider = document.getElementById('price-range-slider');
+        const minPriceDisplay = document.getElementById('min-price-display');
+        const maxPriceDisplay = document.getElementById('max-price-display');
+        const sortBySelect = document.getElementById('sort-by');
+
+        // Initial state from Flask backend
+        const initialState = {
+            q: new URLSearchParams(window.location.search).get('q') || '',
+            categories: [],
+            brands: [],
+            rating: null,
+            availability: null,
+            min_price: 0,
+            max_price: {{ max_price | default (50000) | tojson
+    }},
+        sort: 'newest',
+        page: 1,
+        limit: 12 // Increased to show more products
+    };
+
+    let searchState = { ...initialState };
+
+    const isBuyer = "{{ session.get('role') == 'buyer' | tojson }}";
+    let userWishlist = [];
+
+    // Fetches the user's wishlist once on page load
+    async function fetchWishlist() {
+        if (isBuyer === 'true') {
+            try {
+                const response = await fetch('{{ url_for("buyer.get_wishlist_status_api") }}');
+                const result = await response.json();
+                if (result.wishlist) {
+                    userWishlist = result.wishlist;
+                }
+            } catch (e) {
+                console.error("Failed to fetch wishlist:", e);
+            }
+        }
+    }
+
+    async function performSearch() {
+        productGrid.innerHTML = `<div class="text-center p-5"><div class="spinner-border text-primary"></div></div>`;
+        paginationContainer.innerHTML = '';
+
+        const params = new URLSearchParams();
+        params.append('q', searchState.q);
+        searchState.categories.forEach(cat => params.append('category', cat));
+        searchState.brands.forEach(b => params.append('brand', b));
+        if (searchState.rating) params.append('rating', searchState.rating);
+        if (searchState.availability) params.append('availability', searchState.availability);
+        params.append('min_price', searchState.min_price);
+        params.append('max_price', searchState.max_price);
+        params.append('sort', searchState.sort);
+        params.append('page', searchState.page);
+        params.append('limit', searchState.limit);
+
+        try {
+            const response = await fetch(`/api/search?${params.toString()}`);
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            const result = await response.json();
+
+            if (result && result.pagination && result.data) {
+                renderProducts(result.data, result.is_similar);
+                renderPagination(result.pagination);
+                updateResultsCount(result.pagination.total_records, result.is_similar);
+            } else {
+                throw new Error("Invalid response");
+            }
+        } catch (e) {
+            console.error("Search API Error:", e);
+            productGrid.innerHTML = '<p class="text-danger text-center p-5">Failed to load products. Please try again.</p>';
+            resultsCountEl.textContent = '0 Results Found';
+        }
+    }
+
+    // Corrected `renderProducts` function
+    function renderProducts(products, isSimilar = false) {
+        if (!products || products.length === 0) {
+            productGrid.innerHTML = `<div class="text-center p-5"><h5 class="text-muted">No products found.</h5></div>`;
+            return;
+        }
+
+        // Clear previous content
+        productGrid.innerHTML = '';
+
+        const noticeHtml = isSimilar ? `<div class="alert alert-info col-12">Showing similar results</div>` : '';
+        if (isSimilar) {
+            productGrid.insertAdjacentHTML('afterbegin', noticeHtml);
+        }
+
+        const productHtml = products.map(p => {
+            const imageUrl = p.image_url ? `{{ url_for('static', filename='images/product_images/') }}${p.image_url}` : `{{ url_for('static', filename='images/placeholder.png') }}`;
+            const priceDisplay = Number.isFinite(Number(p.price)) ? `₹${Number(p.price).toFixed(2)}` : '—';
+            const productDetailUrl = `{{ url_for('auth.product_detail_page', product_id=0) }}`.replace('0', p.product_id);
+            const isWishlisted = userWishlist.includes(p.product_id);
+            const heartIcon = isWishlisted ? 'bi-heart-fill' : 'bi-heart';
+
+            return `
+            <div class="product-card">
+                <a href="${productDetailUrl}">
+                    <img src="${imageUrl}" alt="${p.name}">
+                </a>
+                <div class="product-card-body">
+                    <h3 class="product-name">
+                        <a href="${productDetailUrl}">${p.name}</a>
+                    </h3>
+                    <p class="product-price">${priceDisplay}</p>
+                    <button class="btn btn-3d-secondary add-to-cart-btn" data-product-id="${p.product_id}">
+                        <i class="bi bi-cart3"></i> Add to Cart
+                    </button>
+                    ${isBuyer === 'true' ? `<button class="wishlist-btn" aria-label="Add to Wishlist" data-product-id="${p.product_id}">
+                        <i class="bi ${heartIcon}"></i>
+                    </button>` : ''}
+                </div>
+            </div>`;
+        }).join("");
+
+        productGrid.innerHTML = productHtml;
+
+        // Re-attach wishlist button event listeners after rendering
+        document.querySelectorAll('.wishlist-btn').forEach(button => {
+            button.addEventListener('click', async function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                await handleWishlistToggle(this);
+            });
+        });
+    }
+
+    // Handles the wishlist toggle functionality
+    async function handleWishlistToggle(button) {
+        const productId = button.dataset.productId;
+        const icon = button.querySelector('i');
+
+        const formData = new FormData();
+        formData.append('product_id', productId);
+
+        try {
+            const response = await fetch('{{ url_for("buyer.toggle_wishlist_api") }}', {
+                method: 'POST',
+                body: formData,
+                credentials: 'include'
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                if (result.added) {
+                    icon.classList.remove('bi-heart');
+                    icon.classList.add('bi-heart-fill');
+                    userWishlist.push(productId);
+                } else {
+                    icon.classList.remove('bi-heart-fill');
+                    icon.classList.add('bi-heart');
+                    userWishlist = userWishlist.filter(id => id !== productId);
+                }
+                const wishlistCountSpan = document.getElementById('wishlist-count');
+                if (wishlistCountSpan) {
+                    wishlistCountSpan.textContent = result.wishlist_count;
+                }
+            } else if (result.error === 'Please log in to access this page.') {
+                alert('You must be logged in to add to your wishlist. Please log in first.');
+            } else {
+                alert(result.error);
+            }
+        } catch (error) {
+            console.error('Error toggling wishlist:', error);
+            alert('An error occurred. Please try again.');
+        }
+    }
+
+    function renderPagination(pagination) {
+        const { current_page, total_pages } = pagination;
+        paginationContainer.innerHTML = '';
+        if (total_pages <= 1) return;
+        let html = `<li class="page-item ${current_page === 1 ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${current_page - 1}">Previous</a></li>`;
+        for (let i = 1; i <= total_pages; i++) {
+            if (Math.abs(i - current_page) < 2 || i === 1 || i === total_pages) {
+                html += (i === current_page) ? `<li class="page-item active"><span class="page-link">${i}</span></li>`
+                    : `<li class="page-item"><a class="page-link" href="#" data-page="${i}">${i}</a></li>`;
+            } else if (Math.abs(i - current_page) === 2) {
+                html += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+            }
+        }
+        html += `<li class="page-item ${current_page === total_pages ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${current_page + 1}">Next</a></li>`;
+        paginationContainer.innerHTML = html;
+    }
+
+    function updateResultsCount(total, isSimilar = false) {
+        if (isSimilar) {
+            resultsCountEl.textContent = `${total} Similar Results Found`;
+        } else {
+            resultsCountEl.textContent = `${total} Results Found`;
+        }
+    }
+
+    // --- Event Listeners ---
+    categoryCheckboxes.forEach(cb => cb.addEventListener('change', () => {
+        searchState.categories = Array.from(categoryCheckboxes).filter(i => i.checked).map(i => i.value);
+        searchState.page = 1; performSearch();
+    }));
+    brandCheckboxes.forEach(cb => cb.addEventListener('change', () => {
+        searchState.brands = Array.from(brandCheckboxes).filter(i => i.checked).map(i => i.value);
+        searchState.page = 1; performSearch();
+    }));
+    ratingRadios.forEach(r => r.addEventListener('change', () => {
+        searchState.rating = r.checked ? r.value : null;
+        searchState.page = 1; performSearch();
+    }));
+    if (inStockCheckbox) {
+        inStockCheckbox.addEventListener('change', (e) => {
+            searchState.availability = e.target.checked ? 'in_stock' : null;
+            searchState.page = 1; performSearch();
+        });
+    }
+    if (priceSlider) {
+        priceSlider.addEventListener('input', () => {
+            maxPriceDisplay.textContent = `₹${parseInt(priceSlider.value).toLocaleString()}`;
+        });
+        priceSlider.addEventListener('change', () => {
+            searchState.max_price = priceSlider.value;
+            searchState.page = 1; performSearch();
+        });
+    }
+    if (sortBySelect) {
+        sortBySelect.addEventListener('change', () => {
+            searchState.sort = sortBySelect.value; searchState.page = 1; performSearch();
+        });
+    }
+    if (paginationContainer) {
+        paginationContainer.addEventListener('click', e => {
+            if (e.target.matches('.page-link')) {
+                e.preventDefault();
+                const page = parseInt(e.target.dataset.page, 10);
+                if (!isNaN(page)) {
+                    searchState.page = page;
+                    performSearch();
+                }
+            }
+        });
+    }
+
+    // Handle initial page load
+    const initialQ = new URLSearchParams(window.location.search).get('q');
+    if (initialQ) {
+        searchState.q = initialQ;
+    }
+
+    // Initial fetch
+    fetchWishlist();
+    performSearch();
+});
+</script>
+{% endblock %}

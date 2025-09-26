@@ -1,0 +1,184 @@
+{% extends "seller/base3.html" %}
+{% block title %}Order #{{ order.order_number }}{% endblock %}
+
+{% block styles %}
+{{ super() }}
+<style>
+    .order-summary-card .card-body {
+        font-size: 0.95rem;
+    }
+
+    .order-summary-card .summary-item {
+        display: flex;
+        justify-content: space-between;
+        padding: 0.6rem 0;
+        border-bottom: 1px solid #f0f0f0;
+    }
+
+    .order-summary-card .summary-item:last-child {
+        border-bottom: none;
+    }
+
+    .order-summary-card .summary-label {
+        color: #6c757d;
+    }
+
+    .order-summary-card .summary-value.total {
+        font-size: 1.25rem;
+        font-weight: 700;
+        color: #001f4d;
+    }
+
+    .status-badge {
+        padding: 0.4em 0.8em;
+        font-size: 0.85em;
+        font-weight: 700;
+        border-radius: 50rem;
+    }
+
+    .items-table img {
+        width: 60px;
+        height: 60px;
+        object-fit: contain;
+        border-radius: 8px;
+        background-color: #fff;
+        border: 1px solid #eee;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex align-items-center mb-4">
+        <a href="{{ url_for('seller.seller_orders') }}" class="btn btn-outline-secondary me-3" title="Back to Orders"><i
+                class="bi bi-arrow-left"></i></a>
+        <h3 class="mb-0 dashboard-heading">Order Details</h3>
+    </div>
+
+    <div class="row">
+        <!-- Left Column: Order and Buyer Details -->
+        <div class="col-lg-8">
+            <div class="card card-3d mb-4">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Order #{{ order.order_number }}</h5>
+                    {% set status_map = {'pending': 'bg-warning text-dark', 'processed': 'bg-info text-dark', 'shipped':
+                    'bg-primary text-white', 'delivered': 'bg-success text-white', 'cancelled': 'bg-danger text-white'}
+                    %}
+                    <span class="status-badge {{ status_map.get(order.status, 'bg-secondary text-white') }}">{{
+                        order.status | capitalize }}</span>
+                </div>
+                <div class="card-body">
+                    <h6 class="card-title">Items Ordered</h6>
+                    <div class="table-responsive">
+                        <table class="table align-middle items-table">
+                            <tbody>
+                                {% for item in items %}
+                                <tr>
+                                    <td><img src="{{ url_for('static', filename='images/product_images/' + (item.image_url if item.image_url else 'placeholder.png')) }}"
+                                            alt="{{ item.name }}"></td>
+                                    <td>
+                                        <div class="fw-bold">{{ item.name }}</div>
+                                        <small class="text-muted">Price: ₹{{ "%.2f"|format(item.price) }}</small>
+                                    </td>
+                                    <td class="text-center">x {{ item.quantity }}</td>
+                                    <td class="text-end fw-bold">₹{{ "%.2f"|format(item.price * item.quantity) }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Summary and Actions -->
+        <div class="col-lg-4">
+            <div class="card card-3d mb-4 order-summary-card">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0">Summary</h5>
+                </div>
+                <div class="card-body">
+                    <div class="summary-item">
+                        <span class="summary-label">Order Date</span>
+                        <span class="summary-value">{{ order.created_at.strftime('%d %b %Y, %I:%M %p') }}</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">Payment Method</span>
+                        <span class="summary-value">{{ order.payment_method | title }}</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">Total Amount</span>
+                        <span class="summary-value total">₹{{ "%.2f"|format(order.total_amount) }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card card-3d mb-4">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0">Buyer Details</h5>
+                </div>
+                <div class="card-body">
+                    <h6 class="fw-bold">{{ order.buyer_name }}</h6>
+                    <p class="text-muted mb-0">{{ order.shipping_address }}</p>
+                </div>
+            </div>
+
+            {% if order.status in ['processed', 'shipped'] %}
+            <div class="card card-3d">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0">Update Status</h5>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted">Change the order status to notify the customer.</p>
+                    <select class="form-select" id="statusUpdateSelect">
+                        <option value="">Select new status...</option>
+                        <option value="shipped" {% if order.status=='shipped' %}disabled{% endif %}>Mark as Shipped
+                        </option>
+                        <option value="delivered">Mark as Delivered</option>
+                    </select>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const statusSelect = document.getElementById('statusUpdateSelect');
+        if (statusSelect) {
+            statusSelect.addEventListener('change', function () {
+                const newStatus = this.value;
+                if (!newStatus) return;
+
+                // You can reuse the performApiAction logic if you centralize it,
+                // or define a simple version here.
+                const orderId = {{ order.order_id }
+            };
+
+            fetch('/seller/api/order/update_delivery', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ orderId: orderId, status: newStatus })
+            })
+                .then(response => response.json())
+                .then(result => {
+                    if (result.success) {
+                        alert(result.message);
+                        window.location.reload(); // Reload the page to show the new status
+                    } else {
+                        throw new Error(result.error || 'Update failed');
+                    }
+                })
+                .catch(error => {
+                    console.error('API Action Failed:', error);
+                    alert(`Error: ${error.message}`);
+                });
+        });
+        }
+    });
+</script>
+{% endblock %}

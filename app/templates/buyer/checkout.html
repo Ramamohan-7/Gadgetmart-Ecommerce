@@ -1,0 +1,512 @@
+{% extends "base.html" %}
+{% block title %}Checkout{% endblock %}
+
+{% block styles %}
+{{ super() }}
+<style>
+    /* All of your existing, correct styles are preserved and enhanced here */
+    .checkout-step {
+        background-color: #fff;
+        border: 1px solid #e9ecef;
+        border-radius: 12px;
+        margin-bottom: 1.5rem;
+    }
+
+    .step-header {
+        padding: 1rem 1.5rem;
+        border-bottom: 1px solid #e9ecef;
+    }
+
+    .step-title {
+        font-weight: 600;
+        color: #001f4d;
+    }
+
+    .step-content {
+        padding: 1.5rem;
+    }
+
+    .address-card {
+        border: 2px solid #e9ecef;
+        border-radius: 8px;
+        padding: 1rem;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    .address-card.selected {
+        border-color: #ff6600;
+        background-color: #fffaf5;
+        box-shadow: 0 4px 15px rgba(255, 102, 0, 0.2);
+    }
+
+    .payment-option {
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        padding: 1rem;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: flex;
+        align-items: center;
+    }
+
+    .payment-option:hover {
+        border-color: #ff6600;
+    }
+
+    .payment-option.active {
+        border-color: #ff6600;
+        border-width: 2px;
+    }
+
+    .payment-details {
+        border-left: 3px solid #ff6600;
+        background-color: #f8f9fa;
+        padding: 1rem;
+        margin-top: 1rem;
+        border-radius: 0 8px 8px 0;
+        display: none;
+    }
+
+    .summary-card {
+        position: sticky;
+        top: 20px;
+    }
+
+    .summary-item-img {
+        width: 50px;
+        height: 50px;
+        object-fit: cover;
+        border-radius: 8px;
+    }
+
+    .modal-success .modal-content {
+        border-radius: 1rem;
+        border: 2px solid #198754;
+    }
+
+    .success-icon {
+        font-size: 5rem;
+        color: #198754;
+        animation: popIn 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+    }
+
+    @keyframes popIn {
+        0% {
+            transform: scale(0.5);
+            opacity: 0;
+        }
+
+        100% {
+            transform: scale(1);
+            opacity: 1;
+        }
+    }
+
+    .modal-content {
+        border-radius: 16px;
+        border: none;
+        box-shadow: 0 10px 40px rgba(0, 31, 77, 0.15);
+    }
+
+    .modal-header {
+        background-color: #f8f9fa;
+        border-bottom: 1px solid #e9ecef;
+    }
+
+    .modal-title {
+        font-weight: 600;
+        color: #001f4d;
+    }
+
+    .modal-footer {
+        background-color: #f8f9fa;
+        border-top: 1px solid #e9ecef;
+    }
+
+    .modal-body .form-label {
+        font-weight: 500;
+        color: #495057;
+    }
+
+    .form-control:focus,
+    .form-select:focus {
+        border-color: #ff6600;
+        box-shadow: 0 0 0 0.25rem rgba(255, 102, 0, .25);
+    }
+
+    .btn-modal-primary {
+        background-color: #001f4d;
+        color: white;
+        border: none;
+        padding: 0.6rem 1.5rem;
+        border-radius: 8px;
+        font-weight: 500;
+    }
+
+    .btn-modal-secondary {
+        background-color: #6c757d;
+        color: white;
+        border: none;
+        padding: 0.6rem 1.5rem;
+        border-radius: 8px;
+        font-weight: 500;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+    <div class="row g-5">
+        <div class="col-lg-7">
+            <div class="checkout-step">
+                <div class="step-header">
+                    <h4 class="step-title mb-0"><i class="bi bi-geo-alt-fill me-2"></i>1. Shipping Address</h4>
+                </div>
+                <div class="step-content">
+                    <div id="address-list" class="d-flex flex-column gap-3">
+                        <div class="text-center p-3">
+                            <div class="spinner-border spinner-border-sm"></div>
+                        </div>
+                    </div>
+                    <p id="no-address-msg" class="text-muted" style="display: none;">No saved addresses. Please add one
+                        to continue.</p>
+                    <button class="btn btn-outline-primary mt-3" id="addNewAddressBtn"><i class="bi bi-plus-circle"></i>
+                        Add New Address</button>
+                </div>
+            </div>
+            <div class="checkout-step">
+                <div class="step-header">
+                    <h4 class="step-title mb-0"><i class="bi bi-credit-card-fill me-2"></i>2. Payment Method</h4>
+                </div>
+                <div class="step-content" id="payment-options-container">
+                    <div class="payment-option" data-method="Credit/Debit Card"><i
+                            class="bi bi-credit-card-fill fs-4 me-3"></i>Credit/Debit Card</div>
+                    <div class="payment-details" data-payment-content="Credit/Debit Card">
+                        <p>Enter card details (dummy):</p><input class="form-control" placeholder="Card Number">
+                        <div class="row mt-2">
+                            <div class="col-6"><input class="form-control" placeholder="MM/YY"></div>
+                            <div class="col-6"><input class="form-control" placeholder="CVC"></div>
+                        </div>
+                    </div>
+                    <div class="payment-option mt-3" data-method="UPI"><i class="bi bi-qr-code fs-4 me-3"></i>UPI</div>
+                    <div class="payment-details" data-payment-content="UPI">
+                        <p>Enter your UPI ID (dummy):</p><input class="form-control" placeholder="yourname@upi">
+                    </div>
+                    <div class="payment-option mt-3" data-method="Cash on Delivery"><i
+                            class="bi bi-cash-coin fs-4 me-3"></i>Cash on Delivery</div>
+                    <div class="payment-details" data-payment-content="Cash on Delivery">
+                        <p>You can pay in cash at the time of delivery.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="summary-card card">
+                <div class="card-body p-4">
+                    <h4 class="card-title mb-3">Order Summary</h4>
+                    <div id="summary-items-container">
+                        {% if cart_items %}{% for item in cart_items %}<div
+                            class="d-flex justify-content-between align-items-center mb-2">
+                            <div class="d-flex align-items-center"><img
+                                    src="{{ url_for('static', filename='images/product_images/' + item.image_url if item.image_url else 'images/placeholder.png') }}"
+                                    class="summary-item-img me-2"><span>{{ item.name }} <small class="text-muted">x{{
+                                        item.quantity }}</small></span></div><span>₹{{ "%.2f"|format(item.price *
+                                item.quantity) }}</span>
+                        </div>{% endfor %}{% endif %}
+                    </div>
+                    <hr>
+                    <div class="d-flex justify-content-between"><span>Subtotal</span><strong>₹{{ "%.2f"|format(subtotal)
+                                }}</strong></div>
+                    <div class="d-flex justify-content-between"><span>Shipping</span><strong>₹{{ "%.2f"|format(shipping)
+                                }}</strong></div>
+                    <hr>
+                    <div class="d-flex justify-content-between h5"><span>Total</span><strong>₹{{ "%.2f"|format(total)
+                                }}</strong></div>
+                    <div id="form-feedback" class="alert alert-danger mt-3" style="display: none;"></div>
+                    <div class="d-grid mt-3"><button class="btn btn-primary btn-lg" id="placeOrderBtn" disabled><span
+                                class="spinner-border spinner-border-sm" style="display: none;"></span><span
+                                class="button-text">Place Order</span></button></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="addressModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addressModalLabel"></h5><button type="button" class="btn-close"
+                    data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="addressForm" class="needs-validation" novalidate><input type="hidden" id="addressId">
+                    <div class="mb-3"><label class="form-label">Address Line 1</label><input type="text"
+                            id="addressLine1" class="form-control" required>
+                        <div class="invalid-feedback">Please enter your address.</div>
+                    </div>
+                    <div class="mb-3"><label class="form-label">Address Line 2 (Optional)</label><input type="text"
+                            id="addressLine2" class="form-control">
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4 mb-3"><label class="form-label">Country</label><select id="country"
+                                class="form-select" required>
+                                <option value="">Loading...</option>
+                            </select>
+                            <div class="invalid-feedback">Please select a country.</div>
+                        </div>
+                        <div class="col-md-4 mb-3"><label class="form-label">State</label><select id="state"
+                                class="form-select" required disabled>
+                                <option value="">Select Country</option>
+                            </select>
+                            <div class="invalid-feedback">Please select a state.</div>
+                        </div>
+                        <div class="col-md-4 mb-3"><label class="form-label">City</label><select id="city"
+                                class="form-select" required disabled>
+                                <option value="">Select State</option>
+                            </select>
+                            <div class="invalid-feedback">Please select a city.</div>
+                        </div>
+                    </div>
+                    <div class="mb-3"><label class="form-label">ZIP Code</label><input type="text" id="zipCode"
+                            class="form-control" required>
+                        <div class="invalid-feedback">Please enter a ZIP code.</div>
+                    </div>
+                </form>
+                <div id="address-form-feedback" class="alert alert-danger mt-3" style="display: none;"></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-modal-secondary"
+                    data-bs-dismiss="modal">Cancel</button><button type="button" class="btn btn-modal-primary"
+                    id="saveAddressBtn">Save Address</button></div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="successModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content modal-success text-center p-4">
+            <div class="modal-body"><i class="bi bi-check-circle-fill success-icon mb-3"></i>
+                <h4 class="modal-title mb-2">Order Placed Successfully!</h4>
+                <p class="text-muted">Your order ID is <strong id="orderId">#...</strong>. You can track your order in
+                    the "My Orders" section.</p><a href="#" id="viewOrderBtn" class="btn btn-success mt-3">View Order
+                    Details</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+    (function () {
+        'use strict';
+        const checkoutState = { selectedAddressId: null, selectedPaymentMethod: null };
+        const addressModal = new bootstrap.Modal(document.getElementById('addressModal'));
+        const successModal = new bootstrap.Modal(document.getElementById('successModal'));
+        const countrySelect = document.getElementById('country');
+        const stateSelect = document.getElementById('state');
+        const citySelect = document.getElementById('city');
+        let savedAddresses = [];
+
+        async function fetchAPI(url, options = {}) {
+            try {
+                const response = await fetch(url, options);
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || `HTTP error! Status: ${response.status}`);
+                return result;
+            } catch (error) { console.error(`API call to ${url} failed:`, error); throw error; }
+        }
+
+        async function populateCountries(selectedCountry = null) {
+            try {
+                const countries = await fetchAPI("{{ url_for('auth.api_countries') }}");
+                countrySelect.innerHTML = '<option value="">Select Country</option>';
+                countries.forEach(c => countrySelect.innerHTML += `<option value="${c.iso2}">${c.name}</option>`);
+                if (selectedCountry) countrySelect.value = selectedCountry;
+            } catch (e) { countrySelect.innerHTML = '<option value="">Could not load countries</option>'; }
+        }
+
+        async function populateStates(countryIso, selectedState = null) {
+            stateSelect.disabled = true; stateSelect.innerHTML = '<option value="">Loading...</option>';
+            citySelect.disabled = true; citySelect.innerHTML = '<option value="">Select State</option>';
+            if (!countryIso) { stateSelect.innerHTML = '<option value="">Select Country</option>'; return; }
+            try {
+                const statesUrl = "{{ url_for('auth.api_states', country_code='ISO') }}".replace('ISO', countryIso);
+                const states = await fetchAPI(statesUrl);
+                stateSelect.innerHTML = '<option value="">Select State</option>';
+                states.forEach(s => stateSelect.innerHTML += `<option value="${s.state_code}">${s.name}</option>`);
+                stateSelect.disabled = false;
+                if (selectedState) stateSelect.value = selectedState;
+            } catch (e) { stateSelect.innerHTML = '<option value="">Could not load states</option>'; }
+        }
+
+        async function populateCities(countryIso, stateIso, selectedCity = null) {
+            citySelect.disabled = true; citySelect.innerHTML = '<option value="">Loading...</option>';
+            if (!countryIso || !stateIso) { citySelect.innerHTML = '<option value="">Select State</option>'; return; }
+            try {
+                const citiesUrl = "{{ url_for('auth.api_cities', country_code='C_ISO', state_code='S_ISO') }}".replace('C_ISO', countryIso).replace('S_ISO', stateIso);
+                const cities = await fetchAPI(citiesUrl);
+                citySelect.innerHTML = '<option value="">Select City</option>';
+                cities.forEach(c => citySelect.innerHTML += `<option value="${c.name}">${c.name}</option>`);
+                citySelect.disabled = false;
+                if (selectedCity) citySelect.value = selectedCity;
+            } catch (e) { citySelect.innerHTML = '<option value="">Could not load cities</option>'; }
+        }
+
+        async function loadAddresses() {
+            const container = document.getElementById('address-list');
+            container.innerHTML = `<div class="text-center p-3"><div class="spinner-border spinner-border-sm"></div></div>`;
+            try {
+                // Ensure your backend API is updated to return country_name and state_name
+                const result = await fetchAPI("{{ url_for('buyer.get_addresses_api') }}");
+                savedAddresses = result.addresses || [];
+                container.innerHTML = '';
+                if (savedAddresses.length > 0) {
+                    document.getElementById('no-address-msg').style.display = 'none';
+                    let isAnyAddressSelected = false;
+                    savedAddresses.forEach((addr, index) => {
+                        const isSelected = !isAnyAddressSelected && (addr.is_default || index === 0);
+                        if (isSelected) { checkoutState.selectedAddressId = addr.address_id; isAnyAddressSelected = true; }
+                        container.insertAdjacentHTML('beforeend', createAddressCard(addr, isSelected));
+                    });
+                } else { document.getElementById('no-address-msg').style.display = 'block'; }
+                checkCanPlaceOrder();
+            } catch (e) { container.innerHTML = `<p class="text-danger">Could not load addresses.</p>`; }
+        }
+
+        function createAddressCard(addr, isSelected) {
+            // Use logical OR operator to handle cases where address_line2 is empty or null
+            const addressLine2 = addr.address_line2 ? `, ${addr.address_line2}` : '';
+            // Safely get state and country names, falling back to codes if names aren't available
+            const displayState = addr.state_name || addr.state;
+            const displayCountry = addr.country_name || addr.country;
+            return `<div class="address-card ${isSelected ? 'selected' : ''}" data-address-id="${addr.address_id}">
+                        <div class="d-flex justify-content-between">
+                            <p class="mb-0 fw-bold">${addr.address_line1}${addressLine2}</p>
+                            <a href="#" class="edit-address-btn small text-decoration-none">Edit</a>
+                        </div>
+                        <p class="text-muted small mb-0">${addr.city}, ${displayState}, ${displayCountry} - ${addr.zip_code}</p>
+                    </div>`;
+        }
+
+        async function openAddressModal(addressId = null) {
+            const form = document.getElementById('addressForm');
+            form.classList.remove('was-validated'); form.reset();
+            document.getElementById('addressId').value = '';
+            document.getElementById('address-form-feedback').style.display = 'none';
+
+            await populateCountries();
+            stateSelect.innerHTML = '<option value="">Select Country</option>'; stateSelect.disabled = true;
+            citySelect.innerHTML = '<option value="">Select State</option>'; citySelect.disabled = true;
+
+            const address = savedAddresses.find(a => a.address_id == addressId);
+            document.getElementById('addressModalLabel').textContent = address ? 'Edit Address' : 'Add New Address';
+
+            if (address) {
+                document.getElementById('addressId').value = address.address_id;
+                document.getElementById('addressLine1').value = address.address_line1;
+                document.getElementById('addressLine2').value = address.address_line2 || '';
+                document.getElementById('zipCode').value = address.zip_code;
+                countrySelect.value = address.country;
+                await populateStates(address.country, address.state);
+                await populateCities(address.country, address.state, address.city);
+            }
+            addressModal.show();
+        }
+
+        async function handleSaveAddress() {
+            const form = document.getElementById('addressForm');
+            const feedbackEl = document.getElementById('address-form-feedback');
+            feedbackEl.style.display = 'none';
+            if (!form.checkValidity()) { form.classList.add('was-validated'); return; }
+
+            const saveBtn = document.getElementById('saveAddressBtn');
+            saveBtn.disabled = true;
+
+            const payload = {
+                // IMPORTANT: Use snake_case to match Python backend
+                address_id: document.getElementById('addressId').value || null,
+                address_line1: document.getElementById('addressLine1').value,
+                address_line2: document.getElementById('addressLine2').value,
+                city: document.getElementById('city').value,
+                state: document.getElementById('state').value,
+                country: document.getElementById('country').value,
+                zip_code: document.getElementById('zipCode').value
+            };
+
+            try {
+                await fetchAPI("{{ url_for('buyer.save_address_api') }}", {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                addressModal.hide();
+                await loadAddresses();
+            } catch (error) {
+                feedbackEl.textContent = error.message;
+                feedbackEl.style.display = 'block';
+            } finally {
+                saveBtn.disabled = false;
+            }
+        }
+
+        function handleAddressSelection(event) {
+            const card = event.target.closest('.address-card');
+            if (event.target.matches('.edit-address-btn')) { event.preventDefault(); openAddressModal(card.dataset.addressId); return; }
+            if (card) { document.querySelectorAll('.address-card').forEach(c => c.classList.remove('selected')); card.classList.add('selected'); checkoutState.selectedAddressId = card.dataset.addressId; checkCanPlaceOrder(); }
+        }
+
+        function handlePaymentSelection(event) {
+            const option = event.target.closest('.payment-option');
+            if (option) {
+                document.querySelectorAll('.payment-option').forEach(opt => opt.classList.remove('active'));
+                option.classList.add('active');
+                checkoutState.selectedPaymentMethod = option.dataset.method;
+                document.querySelectorAll('.payment-details').forEach(detail => detail.style.display = 'none');
+                const detailContent = document.querySelector(`.payment-details[data-payment-content="${option.dataset.method}"]`);
+                if (detailContent) detailContent.style.display = 'block';
+                checkCanPlaceOrder();
+            }
+        }
+
+        function checkCanPlaceOrder() { document.getElementById('placeOrderBtn').disabled = !(checkoutState.selectedAddressId && checkoutState.selectedPaymentMethod); }
+
+        async function handlePlaceOrder() {
+            const btn = document.getElementById('placeOrderBtn');
+            const feedbackEl = document.getElementById('form-feedback');
+            btn.disabled = true; btn.querySelector('.spinner-border').style.display = 'inline-block'; btn.querySelector('.button-text').textContent = 'Placing Order...';
+            try {
+                const result = await fetchAPI("{{ url_for('buyer.create_order_api') }}", {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ address_id: checkoutState.selectedAddressId, payment_method: checkoutState.selectedPaymentMethod })
+                });
+                document.getElementById('orderId').textContent = `#${result.order_id}`;
+                const viewOrderBtn = document.getElementById('viewOrderBtn');
+                viewOrderBtn.setAttribute('href', "{{ url_for('buyer.order_detail', order_id=0) }}".replace('0', result.order_id));
+                successModal.show();
+            } catch (error) {
+                feedbackEl.textContent = error.message;
+                feedbackEl.style.display = 'block';
+                btn.disabled = false; btn.querySelector('.spinner-border').style.display = 'none'; btn.querySelector('.button-text').textContent = 'Place Order';
+            }
+        }
+
+        function setupEventListeners() {
+            document.getElementById('addNewAddressBtn')?.addEventListener('click', () => openAddressModal());
+            document.getElementById('saveAddressBtn')?.addEventListener('click', handleSaveAddress);
+            document.getElementById('placeOrderBtn')?.addEventListener('click', handlePlaceOrder);
+            document.getElementById('address-list')?.addEventListener('click', handleAddressSelection);
+            document.getElementById('payment-options-container')?.addEventListener('click', handlePaymentSelection);
+            countrySelect?.addEventListener('change', () => populateStates(countrySelect.value));
+            stateSelect?.addEventListener('change', () => populateCities(countrySelect.value, stateSelect.value));
+        }
+
+        function initializePage() {
+            setupEventListeners();
+            loadAddresses();
+        }
+
+        initializePage();
+    })();
+</script>
+{% endblock %}

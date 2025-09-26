@@ -1,0 +1,39 @@
+<!-- /app/templates/emails/approval_status.html -->
+<!-- 
+    Used to notify a seller about their account or product submission status.
+    Required context variables:
+    - user_name: The full name of the seller.
+    - status: A string ('approved' or 'rejected').
+    - item_type: A string describing the item (e.g., "Seller Account", "Product: SuperPhone X").
+    - reason: (Optional) A string with the reason for rejection.
+-->
+{% extends "emails/base_email.html" %}
+{% block content %}
+    <h2 style="color: #333333;">Update on Your Submission: {{ item_type }}</h2>
+    <p style="color: #555555; line-height: 1.6;">
+        Hello {{ user_name }},
+    </p>
+
+    {% if status == 'approved' %}
+        <p style="color: #555555; line-height: 1.6;">
+            Great news! Your submission for **{{ item_type }}** has been reviewed and approved.
+        </p>
+        <p style="text-align: center; margin-top: 30px;">
+            <a href="{{ url_for('seller.dashboard', _external=True) }}" style="background-color: #28a745; color: #ffffff; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">Go to Your Dashboard</a>
+        </p>
+
+    {% elif status == 'rejected' %}
+        <p style="color: #555555; line-height: 1.6;">
+            We have reviewed your submission for **{{ item_type }}**, and unfortunately, it was not approved at this time.
+        </p>
+        {% if reason %}
+            <p style="color: #555555; line-height: 1.6; border-left: 4px solid #dc3545; padding-left: 15px; background-color: #f8d7da; margin-top: 20px;">
+                <strong>Reason for rejection:</strong><br>
+                {{ reason }}
+            </p>
+        {% endif %}
+        <p style="color: #555555; line-height: 1.6; margin-top: 20px;">
+            Please review our policies and feel free to submit again after making the necessary corrections.
+        </p>
+    {% endif %}
+{% endblock %}

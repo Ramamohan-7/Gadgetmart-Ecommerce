@@ -1,0 +1,411 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name }}{% endblock %}
+
+{% block styles %}
+{{ super() }}
+<style>
+    .product-gallery-container {
+        display: flex;
+        gap: 1rem;
+    }
+
+    .product-gallery-thumbs {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .add-to-cart-btn {
+        background-color: #001f4d;
+        /* Navy Blue */
+        color: white;
+        border: none;
+    }
+
+    .thumb-item {
+        width: 80px;
+        height: 80px;
+        border: 2px solid transparent;
+        border-radius: 8px;
+        cursor: pointer;
+        overflow: hidden;
+        transition: border-color 0.2s ease;
+    }
+
+    .thumb-item:hover,
+    .thumb-item.active {
+        border-color: #ff6600;
+    }
+
+    .thumb-item img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .product-gallery-main {
+        flex-grow: 1;
+        height: 450px;
+        object-fit: contain;
+        border-radius: 16px;
+        border: 1px solid #eee;
+        background-color: #fff;
+    }
+
+    .product-title {
+        font-weight: 700;
+        color: #001f4d;
+        line-height: 1.2;
+    }
+
+    .product-details-container .lead {
+        font-weight: 700;
+        color: #dc3545;
+    }
+
+    .spec-table {
+        font-size: 0.95rem;
+    }
+
+    .spec-table td {
+        padding: 0.75rem;
+    }
+
+    .spec-table tr:nth-of-type(odd) {
+        background-color: #f8f9fa;
+    }
+
+    .action-buttons {
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+        margin-top: 1.5rem;
+    }
+
+    .btn-3d-primary,
+    .btn-3d-secondary {
+        /* Your 3D button styles should be defined here */
+    }
+
+    .btn-wishlist {
+        background: none;
+        border: none;
+        font-size: 1.5rem;
+        color: #6c757d;
+        transition: color 0.2s ease;
+    }
+
+    .btn-wishlist:hover {
+        color: #dc3545;
+    }
+
+    .btn-wishlist .bi-heart-fill {
+        color: #dc3545;
+    }
+
+    .available-offers-list li {
+        margin-bottom: 0.5rem;
+    }
+
+    .similar-products-section {
+        margin-top: 5rem;
+    }
+
+    .product-card {
+        border: 1px solid #e9ecef;
+        border-radius: 0.5rem;
+        transition: box-shadow 0.3s ease;
+    }
+
+    .product-card:hover {
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .product-card img {
+        width: 100%;
+        height: 200px;
+        object-fit: contain;
+        border-bottom: 1px solid #e9ecef;
+        padding: 1rem;
+    }
+
+    .product-card-body {
+        padding: 1rem;
+    }
+
+    .product-card-title {
+        font-size: 1rem;
+        font-weight: 600;
+        color: #001f4d;
+    }
+
+    .product-card-price {
+        font-size: 1.1rem;
+        color: #dc3545;
+        font-weight: 700;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+    <div class="row">
+        <div class="col-md-6">
+            <div class="product-gallery-container">
+                <div class="product-gallery-thumbs" id="thumb-gallery">
+                    {% for image in images %}
+                    <div class="thumb-item {% if loop.index == 1 %}active{% endif %}"
+                        data-src="{{ url_for('static', filename='images/product_images/' + image.image_url) }}">
+                        <img src="{{ url_for('static', filename='images/product_images/' + image.image_url) }}"
+                            alt="Thumbnail">
+                    </div>
+                    {% endfor %}
+                </div>
+                <img src="{{ url_for('static', filename='images/product_images/' + images[0].image_url if images else 'images/placeholder.png') }}"
+                    alt="{{ product.name }}" id="main-image" class="product-gallery-main">
+            </div>
+        </div>
+        <div class="col-md-6 product-details-container">
+            <h1 class="product-title">{{ product.name }}</h1>
+            <p class="text-muted">Brand: {{ product.brand }} | Category: {{ product.category_name }}</p>
+            <div class="d-flex align-items-center gap-2 mb-3">
+                <span class="badge bg-success">4.2 ⭐</span>
+                <span class="text-muted small">4,156 Ratings & 319 Reviews</span>
+            </div>
+            <hr>
+            <h3 class="lead fw-bold">₹{{ "%.2f"|format(product.price) }}</h3>
+
+            <h5 class="mt-4">Available offers</h5>
+            <ul class="list-unstyled small available-offers-list">
+                <li><i class="bi bi-tag-fill text-success me-2"></i>Bank Offer 10% Off on Supermoney UPI. Max discount
+                    of ₹50. Minimum order value of ₹250. <a href="#">T&C</a></li>
+                <li><i class="bi bi-tag-fill text-success me-2"></i>Bank Offer 5% cashback on Flipkart SBI Credit Card
+                    upto ₹4,000 per calendar quarter <a href="#">T&C</a></li>
+            </ul>
+
+            <!-- =================== STOCK MANAGEMENT LOGIC START =================== -->
+            {% if product.stock_quantity > 0 %}
+            <!-- This section shows if the product is IN STOCK -->
+
+            <div class="d-flex align-items-center my-4">
+                <p class="mb-0 me-3 fw-bold">Quantity:</p>
+                <div class="input-group" style="width: 150px;">
+                    <button class="btn btn-outline-secondary" type="button" id="button-minus"
+                        onclick="updateQuantity(-1)">-</button>
+                    <input type="number" class="form-control text-center" value="1" id="quantity-input" min="1"
+                        max="{{ product.stock_quantity }}">
+                    <button class="btn btn-outline-secondary" type="button" id="button-plus"
+                        onclick="updateQuantity(1)">+</button>
+                </div>
+            </div>
+
+            <div class="action-buttons">
+                <button class="btn btn-warning btn-lg add-to-cart-btn" data-product-id="{{ product.product_id }}">
+                    <i class="bi bi-cart-fill me-2"></i>ADD TO CART
+                </button>
+                <a href="{{ url_for('buyer.buy_now_for_product', product_id=product.product_id, quantity=1) }}"
+                    class="btn btn-primary btn-lg" id="buy-now-link">
+                    <i class="bi bi-bag-fill me-2"></i>BUY NOW
+                </a>
+                {% if is_buyer %}
+                <button class="btn btn-lg btn-wishlist" data-product-id="{{ product.product_id }}">
+                    <i class="bi bi-heart{% if in_wishlist %}-fill{% endif %}"></i>
+                </button>
+                {% endif %}
+            </div>
+            <p class="text-success mt-2"><small><strong>{{ product.stock_quantity }} items left in
+                        stock.</strong></small></p>
+
+            {% else %}
+            <!-- This section shows if the product is OUT OF STOCK -->
+
+            <div class="alert alert-danger mt-4" role="alert">
+                <h4 class="alert-heading"><i class="bi bi-x-circle-fill me-2"></i>Out of Stock</h4>
+                <p>This product is currently unavailable. Please check back later.</p>
+            </div>
+
+            {% if is_buyer %}
+            <div class="action-buttons">
+                <button class="btn btn-lg btn-wishlist" data-product-id="{{ product.product_id }}">
+                    <i class="bi bi-heart{% if in_wishlist %}-fill{% endif %} me-2"></i> {% if in_wishlist %}In
+                    Wishlist{% else %}Add to Wishlist{% endif %}
+                </button>
+            </div>
+            {% endif %}
+
+            {% endif %}
+            <!-- =================== STOCK MANAGEMENT LOGIC END ===================== -->
+
+        </div>
+    </div>
+
+    <div class="mt-5">
+        <h5 class="fw-bold">Product Description</h5>
+        <p class="text-muted">{{ product.description | safe }}</p>
+
+        <h5 class="mt-4 fw-bold">Specifications</h5>
+        <table class="table table-sm spec-table">
+            <tbody>
+                {% for spec in specifications %}
+                <tr>
+                    <th style="width: 30%;">{{ spec.spec_key }}</th>
+                    <td>{{ spec.spec_value }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td>No specifications provided.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <section class="similar-products-section">
+        <h2 class="section-title mb-4">You might also like</h2>
+        {% if similar_products %}
+        <div class="row row-cols-1 row-cols-md-4 g-4">
+            {% for similar_product in similar_products %}
+            <div class="col">
+                <div class="product-card">
+                    <a href="{{ url_for('auth.product_detail_page', product_id=similar_product.product_id) }}">
+                        <img src="{{ url_for('static', filename='images/product_images/' + (similar_product.image_url if similar_product.image_url else 'placeholder.png')) }}"
+                            alt="{{ similar_product.name }}">
+                    </a>
+                    <div class="product-card-body">
+                        <a href="{{ url_for('auth.product_detail_page', product_id=similar_product.product_id) }}"
+                            class="text-decoration-none">
+                            <h5 class="product-card-title">{{ similar_product.name }}</h5>
+                        </a>
+                        <p class="product-card-price">₹{{ "%.2f"|format(similar_product.price) }}</p>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-center text-muted">No similar products found.</p>
+        {% endif %}
+    </section>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+    // --- NEW SCRIPT FOR QUANTITY CONTROL ---
+    const quantityInput = document.getElementById('quantity-input');
+    const buyNowLink = document.getElementById('buy-now-link');
+    const maxStock = {{ product.stock_quantity }};
+
+    function updateQuantity(change) {
+        if (!quantityInput) return;
+        let currentValue = parseInt(quantityInput.value);
+        let newValue = currentValue + change;
+
+        if (newValue < 1) {
+            newValue = 1;
+        } else if (newValue > maxStock) {
+            newValue = maxStock;
+            // Optionally, provide feedback to the user
+            alert('You cannot order more than the available stock.');
+        }
+
+        quantityInput.value = newValue;
+        updateBuyNowLink();
+    }
+
+    function updateBuyNowLink() {
+        if (buyNowLink && quantityInput) {
+            const newQuantity = quantityInput.value;
+            // The original URL might have a quantity parameter, so we need to replace it.
+            const baseUrl = buyNowLink.href.split('?')[0].replace(/\/\d+$/, '');
+            buyNowLink.href = `${baseUrl}/${newQuantity}`;
+        }
+    }
+
+    if (quantityInput) {
+        quantityInput.addEventListener('change', () => {
+            let value = parseInt(quantityInput.value);
+            if (isNaN(value) || value < 1) {
+                quantityInput.value = 1;
+            } else if (value > maxStock) {
+                quantityInput.value = maxStock;
+                alert('You cannot order more than the available stock.');
+            }
+            updateBuyNowLink();
+        });
+    }
+
+
+    document.addEventListener('DOMContentLoaded', function () {
+        // Your existing image gallery and wishlist script
+        const mainImage = document.getElementById('main-image');
+        const thumbGallery = document.getElementById('thumb-gallery');
+        if (mainImage && thumbGallery) {
+            thumbGallery.addEventListener('click', function (event) {
+                const thumbItem = event.target.closest('.thumb-item');
+                if (!thumbItem) return;
+                thumbGallery.querySelectorAll('.thumb-item').forEach(item => item.classList.remove('active'));
+                thumbItem.classList.add('active');
+                mainImage.src = thumbItem.dataset.src;
+            });
+        }
+
+        const wishlistBtn = document.querySelector('.btn-wishlist');
+        if (wishlistBtn) {
+            wishlistBtn.addEventListener('click', async function () {
+                const productId = this.dataset.productId;
+                const icon = this.querySelector('i');
+
+                const formData = new FormData();
+                formData.append('product_id', productId);
+
+                try {
+                    const response = await fetch('{{ url_for("buyer.toggle_wishlist_api") }}', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (!response.ok) {
+                        // If user is not logged in, the server should redirect, which we can catch
+                        if (response.status === 401 || response.redirected) {
+                            alert('You must be logged in to add to your wishlist. Redirecting to login.');
+                            window.location.href = "{{ url_for('auth.login') }}?next=" + window.location.pathname;
+                            return;
+                        }
+                        throw new Error('Network response was not ok');
+                    }
+
+                    const result = await response.json();
+
+                    if (result.success) {
+                        if (result.added) {
+                            icon.classList.remove('bi-heart');
+                            icon.classList.add('bi-heart-fill');
+                        } else {
+                            icon.classList.remove('bi-heart-fill');
+                            icon.classList.add('bi-heart');
+                        }
+                        const wishlistCountSpan = document.getElementById('wishlist-count');
+                        if (wishlistCountSpan) {
+                            wishlistCountSpan.textContent = result.wishlist_count;
+                        }
+                    } else {
+                        alert(result.error || 'An unknown error occurred.');
+                    }
+                } catch (error) {
+                    console.error('Error toggling wishlist:', error);
+                    alert('An error occurred. Please try again.');
+                }
+            });
+        }
+
+        // --- ADD TO CART SCRIPT (If you have one, it would go here) ---
+        const addToCartBtn = document.querySelector('.add-to-cart-btn');
+        if (addToCartBtn) {
+            // Your logic for handling the add to cart click
+        }
+    });
+</script>
+{% endblock %}

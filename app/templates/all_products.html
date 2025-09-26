@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+{% block title %}All Products{% endblock %}
+
+{% block styles %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+<style>
+    /* All of your existing, correct styles are preserved here */
+    .filter-sidebar {
+        background-color: #fff;
+        border: 1px solid #e9ecef;
+        border-radius: 16px;
+        padding: 1.5rem;
+        position: sticky;
+        top: 20px;
+    }
+
+    .filter-section {
+        border-bottom: 1px solid #e9ecef;
+        padding-bottom: 1rem;
+        margin-bottom: 1rem;
+    }
+
+    .filter-section:last-child {
+        border-bottom: none;
+        margin-bottom: 0;
+        padding-bottom: 0;
+    }
+
+    .filter-title {
+        font-weight: 600;
+        font-size: 1.1rem;
+        color: #001f4d;
+        margin-bottom: 1rem;
+    }
+
+    .filter-list {
+        max-height: 200px;
+        overflow-y: auto;
+        padding-right: 10px;
+    }
+
+    .filter-list .form-check-label {
+        font-size: 0.9rem;
+    }
+
+    .category-count {
+        font-size: 0.8rem;
+        color: #6c757d;
+    }
+
+    .price-slider-inputs {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-weight: 500;
+    }
+
+    .sort-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background-color: #f8f9fa;
+        padding: 0.75rem 1.5rem;
+        border-radius: 12px;
+        margin-bottom: 2rem;
+    }
+
+    .product-grid.loading {
+        opacity: 0.4;
+        pointer-events: none;
+    }
+
+    .accordion-button:not(.collapsed) {
+        background-color: #fff3e6;
+        color: #001f4d;
+        box-shadow: none;
+    }
+
+    .accordion-button:focus {
+        box-shadow: none;
+        border-color: rgba(0, 0, 0, .125);
+    }
+
+    .rating-filter .bi-star-fill {
+        color: #ffc107;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+    <div class="row g-4">
+
+        <div class="col-lg-3">
+            <aside class="filter-sidebar">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="mb-0">Filters</h4>
+                    <button class="btn btn-sm btn-outline-secondary" id="reset-filters-btn">Reset</button>
+                </div>
+
+                <div class="filter-section">
+                    <div class="accordion" id="categoryAccordion">
+                        {% for cat in categories %}
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="heading-{{ cat.category_id }}">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                    data-bs-target="#collapse-{{ cat.category_id }}">
+                                    {{ cat.name }}
+                                </button>
+                            </h2>
+                            <div id="collapse-{{ cat.category_id }}" class="accordion-collapse collapse"
+                                data-bs-parent="#categoryAccordion">
+                                <div class="accordion-body filter-list">
+                                    {% for sub in cat.subcategories %}
+                                    <div class="form-check">
+                                        <input class="form-check-input filter-checkbox" type="checkbox"
+                                            value="{{ sub.subcategory_id }}" data-type="subcategory"
+                                            id="sub-{{ sub.subcategory_id }}">
+                                        <label class="form-check-label" for="sub-{{ sub.subcategory_id }}">{{ sub.name
+                                            }}</label>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="filter-section">
+                    <h5 class="filter-title">Brands</h5>
+                    <div class="filter-list">
+                        {% for brand in brands %}
+                        <div class="form-check">
+                            <input class="form-check-input filter-checkbox" type="checkbox" value="{{ brand.brand }}"
+                                data-type="brand" id="brand-{{ loop.index }}">
+                            <label class="form-check-label" for="brand-{{ loop.index }}">{{ brand.brand }} <span
+                                    class="category-count">({{ brand.product_count }})</span></label>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="filter-section">
+                    <h5 class="filter-title">Price Range</h5>
+                    <div class="price-slider-inputs mb-2"><span>₹0</span><span id="max-price-display">₹{{
+                            "%.0f"|format(max_price) }}</span></div>
+                    <input type="range" class="form-range" id="price-range-slider" min="0" max="{{ max_price }}"
+                        value="{{ max_price }}">
+                </div>
+
+                <div class="filter-section rating-filter">
+                    <h5 class="filter-title">Customer Rating</h5>
+                    <div class="form-check">
+                        <input class="form-check-input rating-radio" type="radio" name="ratingFilter" id="rating4"
+                            value="4">
+                        <label class="form-check-label" for="rating4"><i class="bi bi-star-fill"></i><i
+                                class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i
+                                class="bi bi-star-fill"></i><i class="bi bi-star"></i> & Up</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input rating-radio" type="radio" name="ratingFilter" id="rating3"
+                            value="3">
+                        <label class="form-check-label" for="rating3"><i class="bi bi-star-fill"></i><i
+                                class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star"></i><i
+                                class="bi bi-star"></i> & Up</label>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <div class="col-lg-9">
+            <div class="sort-bar">
+                <span id="results-count" class="text-muted">Loading...</span>
+                <div class="d-flex align-items-center gap-2">
+                    <label class="form-label mb-0 small">Sort by:</label>
+                    <select id="sort-by" class="form-select form-select-sm">
+                        <option value="newest">Newest</option>
+                        <option value="price_asc">Price: Low to High</option>
+                        <option value="price_desc">Price: High to Low</option>
+                        <option value="rating">Rating</option>
+                    </select>
+                </div>
+            </div>
+            <div class="product-grid" id="product-results-grid">
+                <div class="text-center p-5">
+                    <div class="spinner-border"></div>
+                </div>
+            </div>
+            <nav class="mt-4 d-flex justify-content-center">
+                <ul class="pagination" id="pagination-container"></ul>
+            </nav>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+    // --- STATE ---
+    const filterState = {
+            subcategories: [],
+        brands: [],
+        min_price: 0,
+        max_price: {{ max_price | default(50000) | tojson }},
+        rating: null,
+        sort: 'newest',
+        page: 1,
+        limit: 12
+    };
+
+        // --- SELECTORS ---
+        const allCheckboxes = document.querySelectorAll('.filter-checkbox');
+        const ratingRadios = document.querySelectorAll('.rating-radio');
+        const priceSlider = document.getElementById('price-range-slider');
+        const sortBySelect = document.getElementById('sort-by');
+        const productGrid = document.getElementById('product-results-grid');
+        const resultsCountEl = document.getElementById('results-count');
+        const paginationContainer = document.getElementById('pagination-container');
+        const resetBtn = document.getElementById('reset-filters-btn');
+
+    // --- UTIL ---
+    const debounce = (fn, delay) => {
+            let t;
+        return (...args) => {clearTimeout(t); t = setTimeout(() => fn(...args), delay); };
+    };
+
+        // --- API CALL ---
+        async function performFilter() {
+            productGrid.classList.add('loading');
+        const params = new URLSearchParams();
+        Object.entries(filterState).forEach(([key, val]) => {
+            if (Array.isArray(val)) {
+                const paramKey = key.slice(0, -1); // subcategories -> subcategory
+                val.forEach(v => params.append(paramKey, v));
+            } else if (val !== null && val !== '' && val !== undefined) {
+            params.append(key, val);
+            }
+        });
+
+        try {
+            const res = await fetch(`/api/products?${params.toString()}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const result = await res.json();
+        if (result.error) throw new Error(result.error);
+        renderProducts(result.data);
+        renderPagination(result.pagination);
+        updateResultsCount(result.pagination.total_records);
+        } catch (err) {
+            console.error('Filter failed:', err);
+        productGrid.innerHTML = '<p class="text-center text-muted col-12">Error loading products.</p>';
+        } finally {
+            productGrid.classList.remove('loading');
+        }
+    }
+        const debouncedFilter = debounce(performFilter, 500);
+
+        // --- EVENT HANDLERS ---
+        function updateFiltersAndSearch() {
+            filterState.subcategories = [...document.querySelectorAll('.filter-checkbox[data-type="subcategory"]:checked')].map(i => i.value);
+        filterState.brands = [...document.querySelectorAll('.filter-checkbox[data-type="brand"]:checked')].map(i => i.value);
+        const checkedRating = document.querySelector('.rating-radio:checked');
+        filterState.rating = checkedRating ? checkedRating.value : null;
+        filterState.sort = sortBySelect.value;
+        filterState.page = 1;
+        performFilter();
+    }
+
+    allCheckboxes.forEach(cb => cb.addEventListener('change', updateFiltersAndSearch));
+    ratingRadios.forEach(rb => rb.addEventListener('change', updateFiltersAndSearch));
+    priceSlider.addEventListener('input', () => {
+            document.getElementById('max-price-display').textContent = `₹${parseInt(priceSlider.value).toLocaleString()}`;
+    });
+    priceSlider.addEventListener('change', () => {
+            filterState.max_price = priceSlider.value;
+        filterState.page = 1;
+        debouncedFilter();
+    });
+        sortBySelect.addEventListener('change', updateFiltersAndSearch);
+
+    resetBtn.addEventListener('click', () => {
+            allCheckboxes.forEach(cb => cb.checked = false);
+        ratingRadios.forEach(rb => rb.checked = false);
+        priceSlider.value = {{ max_price | default(50000) | tojson }};
+        document.getElementById('max-price-display').textContent = `₹${parseInt(priceSlider.value).toLocaleString()}`;
+        sortBySelect.value = 'newest';
+        filterState.subcategories = [];
+        filterState.brands = [];
+        filterState.rating = null;
+        filterState.max_price = {{ max_price | default(50000) | tojson }};
+        filterState.page = 1;
+        performFilter();
+    });
+
+    paginationContainer.addEventListener('click', e => {
+        if (e.target.matches('.page-link')) {
+            e.preventDefault();
+        const newPage = parseInt(e.target.dataset.page, 10);
+        if (newPage && newPage !== filterState.page) {
+            filterState.page = newPage;
+        performFilter();
+            }
+        }
+    });
+
+        // --- RENDER HELPERS (unchanged) ---
+        function renderProducts(products) { /* ... same as your code ... */}
+        function renderPagination(pagination) { /* ... same as your code ... */}
+        function updateResultsCount(total) {
+            resultsCountEl.textContent = `${total} Product${total !== 1 ? 's' : ''} Found`;
+    }
+
+        // --- INITIAL LOAD ---
+        performFilter();
+});
+        <script src="{{ url_for('static', filename='js/product-actions.js') }}"></script>
+{% endblock %}

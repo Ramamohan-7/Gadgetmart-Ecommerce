@@ -1,0 +1,1 @@
+-- SQL schema file to initialize database tables

@@ -1,0 +1,377 @@
+{% extends "buyer/base4.html" %}
+{% block title %}My Dashboard{% endblock %}
+
+{% block styles %}
+{{ super() }}
+<style>
+    /* --- General Dashboard Styles --- */
+    .dashboard-container {
+        max-width: 1600px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    /* --- Stat Cards Full-Width Layout --- */
+    .stats-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 1.5rem;
+    }
+
+    .stat-card {
+        border: none;
+        border-radius: 0.75rem;
+        color: #fff;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .stat-card .card-body {
+        position: relative;
+        z-index: 2;
+    }
+
+    .stat-value {
+        font-size: 2.25rem;
+        font-weight: 700;
+    }
+
+    /* --- Card Effects & Animations --- */
+    .animated-card,
+    .animated-chart,
+    .animated-table {
+        opacity: 0;
+        transform: translateY(20px);
+        transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+    }
+
+    .card-3d {
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .card-3d:hover {
+        transform: translateY(-8px) scale(1.02);
+        box-shadow: 0 18px 35px rgba(0, 31, 77, 0.15);
+    }
+
+    .stat-icon-3d {
+        transition: transform 0.3s ease;
+    }
+
+    .card-3d:hover .stat-icon-3d {
+        transform: scale(1.15) rotate(-8deg);
+    }
+
+    /* --- Chart Card Enhancements --- */
+    .animated-chart .card-header {
+        border-bottom: 0;
+    }
+
+    .animated-chart:hover {
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.08);
+    }
+
+    .chart-container {
+        height: 350px;
+        /* Increased height for better visibility */
+        padding: 1rem;
+        position: relative;
+    }
+
+    /* --- Other Styles --- */
+    .filter-select {
+        border-radius: 0.5rem;
+    }
+
+    .table-themed thead th {
+        background-color: #f7f9fc;
+        font-weight: 600;
+    }
+
+    .pagination .page-item.active .page-link {
+        background: var(--navblue-gradient);
+    }
+
+    .status-badge {
+        padding: 0.3em 0.65em;
+        font-size: 0.75em;
+        border-radius: 50rem;
+        font-weight: 700;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="buyer-dashboard-container container-fluid py-4 dashboard-container">
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-2">
+        <h3 class="mb-0 dashboard-heading">My Dashboard</h3>
+        <div class="d-flex align-items-center gap-2">
+            <label class="mb-0 me-2 small fw-bold">Period:</label>
+            <select id="globalTimeFilter" class="form-select-sm filter-select">
+                <option value="week">This Week</option>
+                <option value="month" selected>This Month</option>
+                <option value="year">This Year</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="stats-row mb-4" id="stats-container">
+        <div class="stat-card gradient-earnings card-3d animated-card">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon icon-3d stat-icon-3d"><i class="bi bi-wallet2"></i></div>
+                <div class="flex-grow-1">
+                    <div class="small text-muted">Total Spent</div>
+                    <div class="stat-value" id="stat-total-spent">₹0</div>
+                </div>
+            </div>
+        </div>
+        <div class="stat-card gradient-orders card-3d animated-card" style="animation-delay: 0.1s;">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon icon-3d stat-icon-3d"><i class="bi bi-box-seam"></i></div>
+                <div class="flex-grow-1">
+                    <div class="small text-muted">Total Orders</div>
+                    <div class="stat-value" id="stat-total-orders">0</div>
+                </div>
+            </div>
+        </div>
+        <div class="stat-card gradient-users card-3d animated-card" style="animation-delay: 0.2s;">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon icon-3d stat-icon-3d"><i class="bi bi-truck"></i></div>
+                <div class="flex-grow-1">
+                    <div class="small text-muted">In Progress</div>
+                    <div class="stat-value" id="stat-in-progress">0</div>
+                </div>
+            </div>
+        </div>
+        <div class="stat-card gradient-approvals card-3d animated-card" style="animation-delay: 0.3s;">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon icon-3d stat-icon-3d"><i class="bi bi-check2-circle"></i></div>
+                <div class="flex-grow-1">
+                    <div class="small text-muted">Delivered</div>
+                    <div class="stat-value" id="stat-delivered">0</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-lg-8">
+            <div class="card card-3d animated-chart" style="animation-delay: 0.4s;">
+                <div class="card-header bg-white">
+                    <div class="card-header-title">Monthly Spending (Last 12 Months)</div>
+                </div>
+                <div class="chart-container"><canvas id="monthlySpendingChart"></canvas></div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card card-3d animated-chart" style="animation-delay: 0.5s;">
+                <div class="card-header bg-white">
+                    <div class="card-header-title">Spending by Category</div>
+                </div>
+                <div class="chart-container"><canvas id="categorySpendingChart"></canvas></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card card-3d animated-table" style="animation-delay: 0.6s;" id="ordersTableCard">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <div class="card-header-title">Recent Orders</div><select id="ordersFilter"
+                class="form-select-sm filter-select" style="width: auto;">
+                <option value="all">All Status</option>
+                <option value="pending">Pending</option>
+                <option value="processed">Processed</option>
+                <option value="shipped">Shipped</option>
+                <option value="delivered">Delivered</option>
+                <option value="cancelled">Cancelled</option>
+            </select>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 table-themed">
+                    <thead></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-2"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<!-- This is the complete, unabridged, and fully functional script -->
+<script>
+    (function (window, document) {
+        'use strict';
+
+        function onDOMLoaded() {
+            // --- STATE & CHART INSTANCES ---
+            let globalState = { period: 'month' };
+            const tableStates = { orders: { page: 1, limit: 5, filter: 'all' } };
+            let categoryChartInstance = null;
+            let monthlyChartInstance = null;
+
+            // --- SELECTORS ---
+            const globalTimeFilter = document.getElementById('globalTimeFilter');
+            const ordersFilter = document.getElementById('ordersFilter');
+
+            // --- INITIALIZATION ---
+            function initializePage() {
+                if (globalTimeFilter) {
+                    globalTimeFilter.addEventListener('change', () => {
+                        globalState.period = globalTimeFilter.value;
+                        loadDashboardData();
+                    });
+                }
+                if (ordersFilter) {
+                    ordersFilter.addEventListener('change', () => {
+                        tableStates.orders.page = 1;
+                        tableStates.orders.filter = ordersFilter.value;
+                        fetchTableData();
+                    });
+                }
+                loadDashboardData();
+                document.querySelectorAll('.animated-card, .animated-chart, .animated-table').forEach((el, i) => {
+                    setTimeout(() => {
+                        el.style.opacity = '1';
+                        el.style.transform = 'translateY(0)';
+                    }, i * 100);
+                });
+            }
+
+            // --- DATA FETCHING ---
+            function loadDashboardData() {
+                loadStats();
+                loadChartData('categorySpending', 'pie', 'categorySpendingChart', "{{ url_for('buyer.get_category_spending_chart') }}");
+                loadChartData('monthlySpending', 'line', 'monthlySpendingChart', "{{ url_for('buyer.get_monthly_spending_chart') }}");
+                fetchTableData();
+            }
+
+            async function loadStats() {
+                try {
+                    const response = await fetch(`{{ url_for('buyer.get_buyer_stats') }}?period=${globalState.period}`);
+                    const stats = await response.json();
+                    animateCountUp(document.getElementById('stat-total-spent'), stats.totalSpent, '₹');
+                    animateCountUp(document.getElementById('stat-total-orders'), stats.totalOrders);
+                    animateCountUp(document.getElementById('stat-in-progress'), stats.inProgress);
+                    animateCountUp(document.getElementById('stat-delivered'), stats.delivered);
+                } catch (e) { console.error("Failed to load stats:", e); }
+            }
+
+            async function loadChartData(chartName, chartType, canvasId, endpoint) {
+                const url = `${endpoint}?period=${globalState.period}`;
+                const canvas = document.getElementById(canvasId);
+                if (!canvas) return;
+                const ctx = canvas.getContext('2d');
+                let chartInstance = chartName === 'categorySpending' ? categoryChartInstance : monthlyChartInstance;
+                try {
+                    const response = await fetch(url);
+                    const data = await response.json();
+                    const chartData = {
+                        labels: data.labels,
+                        datasets: [{
+                            data: data.values,
+                            backgroundColor: chartType === 'pie' ? [
+                                'rgba(255, 99, 132, 0.8)', 'rgba(54, 162, 235, 0.8)',
+                                'rgba(255, 206, 86, 0.8)', 'rgba(75, 192, 192, 0.8)',
+                                'rgba(153, 102, 255, 0.8)', 'rgba(255, 159, 64, 0.8)'
+                            ] : 'rgba(75, 192, 192, 0.6)',
+                            borderColor: chartType === 'pie' ? '#fff' : 'rgba(75, 192, 192, 1)',
+                            borderWidth: chartType === 'pie' ? 2 : 1,
+                            fill: chartType === 'line'
+                        }]
+                    };
+                    if (chartInstance) {
+                        chartInstance.data = chartData;
+                        chartInstance.update();
+                    } else {
+                        const newChart = new Chart(ctx, {
+                            type: chartType,
+                            data: chartData,
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                animation: { duration: 1000, easing: 'easeOutQuart' },
+                                plugins: { legend: { display: chartType === 'pie', position: 'bottom' } }
+                            }
+                        });
+                        if (chartName === 'categorySpending') categoryChartInstance = newChart;
+                        else monthlyChartInstance = newChart;
+                    }
+                } catch (e) { console.error(`Failed to load chart ${chartName}:`, e); }
+            }
+
+            async function fetchTableData() {
+                const state = tableStates.orders;
+                const url = `{{ url_for('buyer.get_buyer_orders_table') }}?page=${state.page}&limit=${state.limit}&filter=${state.filter}`;
+                const tbody = document.querySelector('#ordersTableCard tbody');
+                if (!tbody) return;
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center p-4"><div class="spinner-border spinner-border-sm"></div></td></tr>`;
+                try {
+                    const response = await fetch(url);
+                    const result = await response.json();
+                    renderTable('orders', result.data, result.pagination);
+                } catch (e) { tbody.innerHTML = `<tr><td colspan="5" class="text-center p-4 text-danger">Could not load orders.</td></tr>`; }
+            }
+
+            function renderTable(tableName, data, pagination) {
+                const thead = document.querySelector('#ordersTableCard thead');
+                const tbody = document.querySelector('#ordersTableCard tbody');
+                const footer = document.querySelector('#ordersTableCard .card-footer');
+                thead.innerHTML = `<tr><th>Order ID</th><th>Seller</th><th>Total</th><th>Status</th><th>Date</th></tr>`;
+                tbody.innerHTML = '';
+                if (!data || data.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted p-4">No orders found.</td></tr>`;
+                } else {
+                    data.forEach(order => {
+                        const statusMap = { 'pending': 'bg-warning text-dark', 'processed': 'bg-info text-dark', 'shipped': 'bg-primary text-white', 'delivered': 'bg-success text-white', 'cancelled': 'bg-danger text-white' };
+                        const statusClass = statusMap[order.status] || 'bg-secondary';
+                        const statusText = order.status.charAt(0).toUpperCase() + order.status.slice(1);
+                        tbody.innerHTML += `<tr><td><a href="/buyer/order/${order.order_id}" class="fw-bold text-decoration-none">#${order.order_id}</a></td><td>${order.seller_name}</td><td>₹${parseFloat(order.total_amount).toFixed(2)}</td><td><span class="status-badge ${statusClass}">${statusText}</span></td><td class="text-muted small">${order.order_date}</td></tr>`;
+                    });
+                }
+                renderPaginationControls('orders', pagination, footer);
+            }
+
+            function renderPaginationControls(tableName, pagination, footer) {
+                const { current_page, total_pages, total_records } = pagination;
+                const state = tableStates[tableName];
+                let links = '';
+                if (total_pages > 1) {
+                    links += `<li class="page-item ${current_page === 1 ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${current_page - 1}">&laquo;</a></li>`;
+                    for (let i = 1; i <= total_pages; i++) { links += `<li class="page-item ${i === current_page ? 'active' : ''}"><a class="page-link" href="#" data-page="${i}">${i}</a></li>`; }
+                    links += `<li class="page-item ${current_page === total_pages ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${current_page + 1}">&raquo;</a></li>`;
+                }
+                footer.innerHTML = `<div class="d-flex align-items-center gap-2"><select class="form-select form-select-sm filter-select" style="width: auto;"><option>5</option><option>10</option><option>20</option></select><span class="text-muted small">rows</span></div><span class="text-muted small">Page ${current_page} of ${total_pages}</span><nav><ul class="pagination pagination-sm mb-0">${links}</ul></nav>`;
+                footer.querySelector('select').value = state.limit;
+                footer.querySelector('select').addEventListener('change', (e) => { state.limit = parseInt(e.target.value, 10); state.page = 1; fetchTableData(); });
+                footer.querySelectorAll('.page-link').forEach(link => { link.addEventListener('click', (e) => { e.preventDefault(); const newPage = parseInt(e.target.dataset.page, 10); if (newPage && state.page !== newPage) { state.page = newPage; fetchTableData(); } }); });
+            }
+
+            function animateCountUp(element, endValue, prefix = '') {
+                if (!element) return; let startValue = 0; const duration = 1500; let startTime = null;
+                const step = (timestamp) => {
+                    if (!startTime) startTime = timestamp;
+                    const progress = Math.min((timestamp - startTime) / duration, 1);
+                    const eased = 1 - Math.pow(1 - progress, 4);
+                    const current = Math.floor(eased * (endValue - startValue) + startValue);
+                    if (prefix === '₹') { element.textContent = prefix + current.toLocaleString('en-IN'); } else { element.textContent = current.toLocaleString(); }
+                    if (progress < 1) { requestAnimationFrame(step); }
+                    else { if (prefix === '₹') { element.textContent = prefix + endValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); } else { element.textContent = endValue.toLocaleString(); } }
+                };
+                requestAnimationFrame(step);
+            }
+
+            initializePage();
+        }
+
+        if (document.readyState === 'loading') {
+            window.addEventListener('DOMContentLoaded', onDOMLoaded);
+        } else {
+            onDOMLoaded();
+        }
+
+    })(window, document);
+</script>
+{% endblock %}

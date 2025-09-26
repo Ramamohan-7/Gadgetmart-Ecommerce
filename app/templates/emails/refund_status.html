@@ -1,0 +1,63 @@
+<!-- /app/templates/emails/refund_status.html -->
+<!-- 
+    Used to notify a buyer about the status of their refund.
+    Required context variables:
+    - buyer_name: The full name of the buyer.
+    - order_number: The unique order number.
+    - order_id: The ID of the order for linking.
+    - refund_amount: The amount of the refund.
+    - status: A string ('initiated', 'processed', 'rejected').
+    - reason: (Optional) A string explaining why a refund was rejected.
+-->
+{% extends "emails/base_email.html" %}
+{% block content %}
+    <h2 style="color: #333333;">Update on Your Refund for Order #{{ order_number }}</h2>
+    <p style="color: #555555; line-height: 1.6;">
+        Hello {{ buyer_name }},
+    </p>
+
+    <!-- Case 1: Refund has been initiated/approved and is pending -->
+    {% if status == 'initiated' %}
+        <p style="color: #555555; line-height: 1.6;">
+            We have an update on your refund request for order <strong>#{{ order_number }}</strong>.
+        </p>
+        <p style="color: #555555; line-height: 1.6; border-left: 4px solid #17a2b8; padding-left: 15px; background-color: #d1ecf1; margin-top: 20px;">
+            <strong>Status:</strong> Your refund of <strong>₹{{ refund_amount }}</strong> has been initiated and is now being processed.
+        </p>
+        <p style="color: #555555; line-height: 1.6; margin-top: 20px;">
+            You will receive another email confirmation once the refund has been completed.
+        </p>
+
+    <!-- Case 2: Refund has been successfully processed and sent -->
+    {% elif status == 'processed' %}
+        <p style="color: #555555; line-height: 1.6;">
+            Great news! Your refund for order <strong>#{{ order_number }}</strong> has been successfully processed.
+        </p>
+        <p style="color: #555555; line-height: 1.6; border-left: 4px solid #28a745; padding-left: 15px; background-color: #d4edda; margin-top: 20px;">
+            An amount of <strong>₹{{ refund_amount }}</strong> has been sent to your original payment method. Please allow 5-7 business days for the amount to reflect in your account.
+        </p>
+    
+    <!-- Case 3: Refund request has been rejected -->
+    {% elif status == 'rejected' %}
+        <p style="color: #555555; line-height: 1.6;">
+            We are writing to inform you about your refund request for order <strong>#{{ order_number }}</strong>.
+        </p>
+        <p style="color: #555555; line-height: 1.6;">
+            Unfortunately, we were unable to process a refund at this time.
+        </p>
+        {% if reason %}
+            <p style="color: #555555; line-height: 1.6; border-left: 4px solid #dc3545; padding-left: 15px; background-color: #f8d7da; margin-top: 20px;">
+                <strong>Reason:</strong><br>
+                {{ reason }}
+            </p>
+        {% endif %}
+         <p style="color: #555555; line-height: 1.6; margin-top: 20px;">
+            If you have any questions, please contact our support team.
+        </p>
+
+    {% endif %}
+
+    <p style="text-align: center; margin-top: 30px;">
+        <a href="{{ url_for('buyer.order_detail', order_id=order_id, _external=True) }}" style="background-color: #007bff; color: #ffffff; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">View Original Order</a>
+    </p>
+{% endblock %}

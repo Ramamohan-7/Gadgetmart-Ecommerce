@@ -1,0 +1,257 @@
+<!-- Admin categories management -->
+{% extends "admin/base2.html" %}
+{% block title %}Category Management{% endblock %}
+
+{% block styles %}
+{{ super() }}
+<!-- All styles are copied for consistency -->
+<style>
+    .card-header-title,
+    .table-themed thead th {
+        font-family: 'Roboto', sans-serif;
+        font-weight: 500;
+    }
+
+    .btn-raised {
+        border: none;
+        border-radius: 12px;
+        padding: 0.6rem 1.35rem;
+        font-weight: 500;
+        font-size: 0.9rem;
+        background: #fdfdfd;
+        color: #333;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+        transition: all 0.2s cubic-bezier(.25, .8, .25, 1);
+    }
+
+    .btn-raised:hover {
+        transform: translateY(--2px);
+        box-shadow: 0 6px 15px rgba(0, 0, 0, 0.12);
+    }
+
+    .btn-gradient-action {
+        background: linear-gradient(45deg, #ff7a00, #ff9a4d);
+        color: white;
+        box-shadow: 0 4px 15px rgba(255, 122, 0, 0.3);
+    }
+
+    .filter-select {
+        border-radius: 0.5rem;
+        padding: 0.375rem 2.25rem 0.375rem 0.75rem;
+        background-color: #f8f9fa;
+        border: 1px solid #dee2e6;
+        box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+        -webkit-appearance: none;
+        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23343a40' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+        background-repeat: no-repeat;
+        background-position: right 0.75rem center;
+        background-size: 16px 12px;
+    }
+
+    .card-header-title {
+        font-size: 1.1rem;
+        color: #123a5a;
+    }
+
+    .table-themed thead th {
+        background-color: #f7f9fc;
+        color: #55606a;
+        text-transform: uppercase;
+        font-size: 0.75rem;
+        letter-spacing: 0.5px;
+    }
+
+    .table-themed tbody tr:hover {
+        background-color: #fff8f0;
+    }
+
+    .pagination .page-item .page-link {
+        border: none;
+        border-radius: 8px !important;
+        margin: 0 3px;
+        font-size: 0.85rem;
+        color: #55606a;
+        background-color: #f0f3f7;
+    }
+
+    .pagination .page-item.active .page-link {
+        background: var(--navblue-gradient);
+        color: white;
+    }
+
+    /* Styles for the new Tag Input UI */
+    .tag-input-container {
+        border: 1px solid #dee2e6;
+        padding: 0.375rem;
+        border-radius: 0.5rem;
+        background-color: #fff;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        cursor: text;
+    }
+
+    .tag-input-tag {
+        display: inline-flex;
+        align-items: center;
+        background-color: #e9ecef;
+        padding: 0.25rem 0.75rem;
+        border-radius: 0.375rem;
+        font-size: 0.9rem;
+    }
+
+    .tag-input-remove {
+        margin-left: 0.5rem;
+        cursor: pointer;
+        font-weight: bold;
+    }
+
+    .tag-input-container input {
+        flex-grow: 1;
+        border: none;
+        outline: none;
+        padding: 0.25rem;
+        font-size: 0.9rem;
+    }
+
+    .form-feedback-box {
+    padding: 1rem;
+    border-radius: 12px; /* Matches the button's roundness */
+    margin-top: 1rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
+    display: none; /* Hidden by default */
+  }
+
+  .form-feedback-box.show {
+    display: block; /* Make it visible to play animation */
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .form-feedback-box.alert-success {
+    background-color: #d1e7dd; /* Light green inspired by the image */
+    color: #0a3622;
+    border: 1px solid #a3cfbb;
+  }
+
+  .form-feedback-box.alert-danger {
+    background-color: #f8d7da; /* Standard light red for errors */
+    color: #58151c;
+    border: 1px solid #f1aeb5;
+  }
+</style>
+{% endblock %}
+
+
+{% block content %}
+<div class="category-management-container container-fluid py-4 dashboard-container">
+    <h3 class="mb-4 dashboard-heading">Category Management</h3>
+
+    <div class="stats-row mb-4" id="stats-container"></div>
+
+    <div class="row g-4">
+        <!-- Left Column: Forms -->
+        <div class="col-lg-5">
+            <!-- Add Category Card -->
+            <div class="card card-3d mb-4">
+                <div class="card-header bg-white">
+                    <div class="card-header-title"><i class="bi bi-grid-1x2-fill me-2 text-primary"></i>Add New Category
+                    </div>
+                </div>
+                <div class="card-body">
+                    <form id="addCategoryForm">
+                        <div class="mb-3">
+                            <label for="categoryName" class="form-label">Category Name</label>
+                            <input type="text" class="form-control" id="categoryName" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="categoryDescription" class="form-label">Description (Optional)</label>
+                            <textarea class="form-control" id="categoryDescription" rows="2"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-raised btn-gradient-action w-100">Add Category</button>
+                    </form>
+                    <div id="category-form-feedback" class="mt-3"></div>
+                </div>
+            </div>
+
+            <!-- Add Subcategories Card -->
+            <div class="card card-3d">
+                <div class="card-header bg-white">
+                    <div class="card-header-title"><i class="bi bi-diagram-2-fill me-2 text-info"></i>Add Subcategories
+                    </div>
+                </div>
+                <div class="card-body">
+                    <form id="addSubcategoriesForm">
+                        <div class="mb-3">
+                            <label for="parentCategory" class="form-label">Parent Category</label>
+                            <select class="form-select filter-select" id="parentCategory" required>
+                                <option value="">Loading categories...</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Subcategory Names</label>
+                            <div class="tag-input-container" id="tag-input-container">
+                                <input type="text" id="subcategoryInput" placeholder="Type a name and press Enter...">
+                            </div>
+                            <div class="form-text">Press Enter or comma (,) to add a subcategory.</div>
+                        </div>
+                        <button type="submit" class="btn btn-raised btn-gradient-action w-100">Add
+                            Subcategories</button>
+                    </form>
+                    <div id="subcategory-form-feedback" class="mt-3"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Tables -->
+        <div class="col-lg-7">
+            <div class="card card-3d mb-4" id="category_overviewTableCard">
+                <div class="card-header bg-white">
+                    <div class="card-header-title"><i class="bi bi-eye-fill me-2"></i>Category Overview</div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 table-themed">
+                            <thead></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div
+                    class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-2">
+                </div>
+            </div>
+
+            <div class="card card-3d" id="category_detailsTableCard">
+                <div class="card-header bg-white">
+                    <div class="card-header-title"><i class="bi bi-list-nested me-2"></i>Category Details</div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 table-themed">
+                            <thead></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div
+                    class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-2">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="loadingState" class="text-center p-5" style="display: none;">
+        <div class="spinner-border text-primary"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script src="{{ url_for('static', filename='js/category-management.js') }}"></script>
+{% endblock %}

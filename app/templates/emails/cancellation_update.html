@@ -1,0 +1,43 @@
+<!-- /app/templates/emails/cancellation_update.html -->
+<!-- 
+    Used to notify a buyer about their order cancellation request.
+    Required context variables:
+    - buyer_name: The full name of the buyer.
+    - order_number: The unique order number.
+    - order_id: The ID of the order.
+    - status: A string ('approved' or 'rejected').
+    - reason: (Optional) A string with the reason for rejection.
+-->
+{% extends "emails/base_email.html" %}
+{% block content %}
+    <h2 style="color: #333333;">Update on Cancellation for Order #{{ order_number }}</h2>
+    <p style="color: #555555; line-height: 1.6;">
+        Hello {{ buyer_name }},
+    </p>
+
+    {% if status == 'approved' %}
+        <p style="color: #555555; line-height: 1.6;">
+            Your request to cancel order **#{{ order_number }}** has been approved.
+        </p>
+        <p style="color: #555555; line-height: 1.6;">
+            A refund for the full amount will be processed and should appear in your account within 5-7 business days.
+        </p>
+
+    {% elif status == 'rejected' %}
+        <p style="color: #555555; line-height: 1.6;">
+            We are writing to inform you that your request to cancel order **#{{ order_number }}** could not be processed.
+        </p>
+        {% if reason %}
+            <p style="color: #555555; line-height: 1.6; border-left: 4px solid #ffc107; padding-left: 15px; background-color: #fff3cd; margin-top: 20px;">
+                <strong>Reason:</strong> {{ reason }}
+            </p>
+        {% endif %}
+        <p style="color: #555555; line-height: 1.6;">
+            This is typically because the order has already been shipped.
+        </p>
+    {% endif %}
+    
+    <p style="text-align: center; margin-top: 30px;">
+        <a href="{{ url_for('buyer.order_detail', order_id=order_id, _external=True) }}" style="background-color: #007bff; color: #ffffff; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">View Order Details</a>
+    </p>
+{% endblock %}

@@ -1,0 +1,381 @@
+{% extends "seller/base3.html" %}
+{% block title %}Seller Dashboard{% endblock %}
+
+{% block styles %}
+{{ super() }}
+<style>
+  /* 3D EFFECT & ANIMATIONS (unchanged) */
+  .animated-card,
+  .animated-chart,
+  .animated-table {
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+  }
+
+  .card-3d {
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+  }
+
+  .card-3d:hover {
+    transform: translateY(-5px) scale(1.02);
+    box-shadow: 0 15px 30px rgba(0, 31, 77, 0.12);
+  }
+
+  .stat-icon-3d {
+    transition: transform 0.3s ease;
+  }
+
+  .card-3d:hover .stat-icon-3d {
+    transform: scale(1.1) rotate(0deg);
+  }
+
+  /* Minimalist Chart Styling (unchanged) */
+  .chart-container {
+    height: 300px;
+    padding: 1rem;
+  }
+
+  .filter-select {
+    border-radius: 0.5rem;
+    background-color: #f8f9fa;
+    border: 1px solid #dee2e6;
+  }
+
+  .table-themed thead th {
+    background-color: #f7f9fc;
+    color: #55606a;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+  }
+
+  .table-themed tbody tr:hover {
+    background-color: #fff8f0;
+  }
+
+  /* --- NEW STAT CARD STYLES --- */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    /* Responsive grid */
+    gap: 1.5rem;
+  }
+
+  .stat-card {
+    background-color: #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 8px 25px rgba(0, 31, 77, 0.06);
+    border: 1px solid #f0f0f0;
+    padding: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    transition: all 0.3s ease;
+    cursor: pointer;
+  }
+
+  .stat-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 12px 30px rgba(0, 31, 77, 0.1);
+  }
+
+  .stat-icon {
+    width: 60px;
+    height: 60px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8rem;
+    flex-shrink: 0;
+  }
+
+  .stat-value {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #001f4d;
+    /* Navy Blue */
+    line-height: 1;
+  }
+
+  .stat-label {
+    font-size: 0.9rem;
+    color: #6c757d;
+    /* Muted text color */
+    margin-bottom: 0.25rem;
+  }
+
+  .stat-subtext {
+    font-size: 0.8rem;
+    color: #adb5bd;
+  }
+
+  /* Specific Icon Background Colors */
+  .stat-icon.total {
+    background-color: #eef7ff;
+    color: #0d6efd;
+  }
+
+  .stat-icon.active {
+    background-color: #e5f7f0;
+    color: #198754;
+  }
+
+  .stat-icon.pending {
+    background-color: #fff8e1;
+    color: #ffc107;
+  }
+
+  .stat-icon.low-stock {
+    background-color: #fbe9e7;
+    color: #dc3545;
+  }
+
+  /* Special style for the low stock card itself */
+  .stat-card.low-stock-card {
+    background-color: #fff9f9;
+    border-color: #ffdddd;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="seller-dashboard-container container-fluid py-4 dashboard-container">
+  <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-2">
+    <h3 class="mb-0 dashboard-heading">Seller Dashboard</h3>
+    <div class="d-flex align-items-center gap-2">
+      <label class="mb-0 me-2 small fw-bold">Period:</label>
+      <select id="globalTimeFilter" class="form-select-sm filter-select">
+        <option value="today">Today</option>
+        <option value="week">This Week</option>
+        <option value="month" selected>This Month</option>
+        <option value="year">This Year</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="stats-row mb-4" id="stats-container">
+    <a href="{{ url_for('seller.seller_orders') }}" class="stat-card card-3d animated-card text-decoration-none"
+      style="animation-delay: 0s;">
+      <div class="stat-icon total stat-icon-3d"><i class="bi bi-currency-rupee"></i></div>
+      <div class="flex-grow-1">
+        <div class="stat-label">Total Revenue</div>
+        <div class="stat-value" id="stat-total-revenue">₹0</div>
+      </div>
+    </a>
+
+    <a href="{{ url_for('seller.seller_products') }}" class="stat-card card-3d animated-card text-decoration-none"
+      style="animation-delay: 0.1s;">
+      <div class="stat-icon active stat-icon-3d"><i class="bi bi-box-seam"></i></div>
+      <div class="flex-grow-1">
+        <div class="stat-label">Total Products</div>
+        <div class="stat-value" id="stat-total-products">0</div>
+        <div class="stat-subtext mt-1">Active: <span id="stat-active-products">0</span></div>
+      </div>
+    </a>
+
+    <a href="{{ url_for('seller.seller_orders') }}" class="stat-card card-3d animated-card text-decoration-none"
+      style="animation-delay: 0.2s;">
+      <div class="stat-icon pending stat-icon-3d"><i class="bi bi-cart-check"></i></div>
+      <div class="flex-grow-1">
+        <div class="stat-label">Orders Received</div>
+        <div class="stat-value" id="stat-orders-received">0</div>
+        <div class="stat-subtext mt-1">Processed: <span id="stat-processed-orders">0</span> | Pending: <span
+            id="stat-pending-orders">0</span></div>
+      </div>
+    </a>
+
+    <a href="{{ url_for('seller.seller_products') }}"
+      class="stat-card low-stock-card card-3d animated-card text-decoration-none" style="animation-delay: 0.3s;">
+      <div class="stat-icon low-stock stat-icon-3d"><i class="bi bi-exclamation-triangle-fill"></i></div>
+      <div class="flex-grow-1">
+        <div class="stat-label">Low Stock Products</div>
+        <div class="stat-value text-danger" id="stat-low-stock">0</div>
+      </div>
+    </a>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="card card-3d animated-chart" style="animation-delay: 0.4s;">
+        <div class="card-header bg-white">
+          <div class="card-header-title">Revenue Trend</div>
+        </div>
+        <div class="chart-container"><canvas id="revenueChart"></canvas></div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card card-3d animated-chart" style="animation-delay: 0.5s;">
+        <div class="card-header bg-white">
+          <div class="card-header-title">Orders by Period</div>
+        </div>
+        <div class="chart-container"><canvas id="ordersChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  {% if low_stock_products %}
+  <div class="card card-3d mt-4 animated-table" style="animation-delay: 0.6s;" id="lowStockTableCard">
+    <div class="card-header bg-white">
+      <div class="card-header-title"><i class="bi bi-list-stars me-2 text-danger"></i>Top 5 Products with Low Stock
+      </div>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 table-themed">
+          <thead>
+            <tr>
+              <th>Product Name</th>
+              <th>Price</th>
+              <th>Stock Left</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for product in low_stock_products %}
+            <tr>
+              <td>
+                <div class="fw-bold">{{ product.name }}</div>
+              </td>
+              <td>₹{{ "%.2f"|format(product.price) }}</td>
+              <td><span class="badge bg-danger">{{ product.stock }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    // --- STATE & CHART INSTANCES ---
+    let globalState = { period: 'month' };
+    let revenueChartInstance = null;
+    let ordersChartInstance = null;
+    const globalTimeFilter = document.getElementById('globalTimeFilter');
+
+    // --- INITIALIZATION ---
+    function initializePage() {
+      globalTimeFilter.addEventListener('change', (e) => {
+        globalState.period = e.target.value;
+        loadAllData();
+      });
+      loadAllData();
+      // Trigger animations
+      const animatedElements = document.querySelectorAll('.animated-card, .animated-chart, .animated-table');
+      animatedElements.forEach(el => {
+        el.style.opacity = '1';
+        el.style.transform = 'translateY(0)';
+      });
+    }
+
+    // --- DATA FETCHING ---
+    async function loadAllData() {
+      // Run all data fetches in parallel
+      await Promise.all([
+        loadStats(),
+        loadChartData('revenue'),
+        loadChartData('orders'),
+      ]);
+    }
+
+    async function loadStats() {
+      try {
+        const response = await fetch(`/seller/api/stats?period=${globalState.period}`);
+        const { stats } = await response.json();
+
+        animateCountUp(document.getElementById('stat-total-revenue'), stats.totalRevenue, '₹');
+        animateCountUp(document.getElementById('stat-total-products'), stats.totalProducts);
+        animateCountUp(document.getElementById('stat-orders-received'), stats.ordersReceived);
+        animateCountUp(document.getElementById('stat-low-stock'), stats.lowStockCount);
+
+        document.getElementById('stat-active-products').textContent = stats.activeProducts.toLocaleString();
+        document.getElementById('stat-processed-orders').textContent = stats.processedOrders.toLocaleString();
+        document.getElementById('stat-pending-orders').textContent = stats.pendingOrders.toLocaleString();
+      } catch (e) { console.error("Failed to load stats:", e); }
+    }
+
+    async function loadChartData(chartName) {
+      const endpoint = `/seller/api/${chartName}_chart?period=${globalState.period}`;
+      const ctx = document.getElementById(`${chartName}Chart`).getContext('2d');
+      let chartInstance = chartName === 'revenue' ? revenueChartInstance : ordersChartInstance;
+
+      try {
+        const response = await fetch(endpoint);
+        const data = await response.json();
+
+        if (chartInstance) {
+          chartInstance.data.labels = data.labels;
+          chartInstance.data.datasets[0].data = data.values;
+          chartInstance.update('smooth'); // Smooth update animation
+        } else {
+          const newChart = new Chart(ctx, {
+            type: chartName === 'revenue' ? 'line' : 'bar',
+            data: {
+              labels: data.labels,
+              datasets: [{
+                label: chartName.charAt(0).toUpperCase() + chartName.slice(1),
+                data: data.values,
+                backgroundColor: chartName === 'revenue' ? 'rgba(255, 102, 0, 0.1)' : 'rgba(0, 31, 77, 0.8)',
+                borderColor: chartName === 'revenue' ? '#ff6600' : '#001f4d',
+                borderWidth: 2.5,
+                fill: true,
+                tension: 0.4, // For smooth curves on the line chart
+                borderRadius: 5 // For rounded bars on the bar chart
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: { duration: 1000, easing: 'easeOutQuart' },
+              plugins: { legend: { display: false } },
+              scales: { y: { beginAtZero: true, grid: { drawBorder: false } }, x: { grid: { display: false } } }
+            }
+          });
+          if (chartName === 'revenue') revenueChartInstance = newChart;
+          else ordersChartInstance = newChart;
+        }
+      } catch (e) { console.error(`Failed to load chart ${chartName}:`, e); }
+    }
+
+    function animateCountUp(element, endValue, prefix = '') {
+      if (!element) return;
+      let startValue = 0;
+      const duration = 1500;
+      let startTime = null;
+
+      const step = (timestamp) => {
+        if (!startTime) startTime = timestamp;
+        const progress = Math.min((timestamp - startTime) / duration, 1);
+        const easedProgress = 1 - Math.pow(1 - progress, 4); // easeOutQuart
+        const currentValue = Math.floor(easedProgress * (endValue - startValue) + startValue);
+
+        if (prefix === '₹') {
+          element.textContent = prefix + currentValue.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+        } else {
+          element.textContent = currentValue.toLocaleString();
+        }
+
+        if (progress < 1) {
+          window.requestAnimationFrame(step);
+        } else {
+          if (prefix === '₹') {
+            element.textContent = prefix + endValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          } else {
+            element.textContent = endValue.toLocaleString();
+          }
+        }
+      };
+      window.requestAnimationFrame(step);
+    }
+
+    // --- INITIALIZE THE PAGE ---
+    initializePage();
+  });
+</script>
+{% endblock %}

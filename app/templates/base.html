@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Gadget Mart{% endblock %}</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Teko:wght@500;600&display=swap"
+        rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Moon+Dance&family=Roboto:wght@400;500;700&display=swap"
+        rel="stylesheet">
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+
+    {% block styles %}
+    <!-- THIS IS THE PRIMARY FIX FOR FLASH MESSAGE LAYOUT -->
+    <style>
+        #flash-container {
+            position: fixed;
+            top: 85px; /* Adjust this value to sit perfectly below your header */
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1056; /* Higher than Bootstrap's navbar and carousel */
+            width: 90%;
+            max-width: 600px;
+            pointer-events: none; /* Allows clicks to go through to content below */
+        }
+        .flash-message {
+            pointer-events: all; /* Makes the message itself clickable */
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            animation: fadeInDown 0.5s ease-in-out;
+        }
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+    {% endblock %}
+</head>
+
+<body data-loggedin="{{ 'true' if session.loggedin else 'false' }}">
+
+    <header class="site-header">
+        <!-- TOP NAV -->
+        <div class="top-nav">
+            <div class="container-fluid navbar-container">
+                <div class="logo">
+                    <a class="brand d-flex align-items-center text-decoration-none"
+                        href="{{ url_for('auth.homepage') }}">
+                        <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Logo" class="top-logo">
+                        <span class="brand-text ms-2">GadgetMart</span>
+                    </a>
+                </div>
+
+                <form action="{{ url_for('auth.search_page') }}" method="GET" class="nav-search-form">
+                    <input type="search" name="q" placeholder="Search products, brands and more...">
+                    <button type="submit" aria-label="Search"><i class="bi bi-search"></i></button>
+                </form>
+
+                <div class="nav-right">
+                    <div class="nav-icons-desktop">
+                        <a href="{{ url_for('buyer.view_wishlist') if session.role == 'buyer' else '#' }}"
+                            class="nav-icon-link" aria-label="Wishlist"><i class="bi bi-heart"></i>
+                            <span
+                                class="nav-item-count {% if not wishlist_count or wishlist_count == 0 %}d-none{% endif %}"
+                                id="wishlist-count-badge">
+                                {{ wishlist_count or 0 }}
+                            </span>
+                        </a>
+                        <a href="{{ url_for('buyer.view_cart') if session.role == 'buyer' else '#' }}"
+                            class="nav-icon-link" aria-label="Cart">
+                            <i class="bi bi-cart3"></i>
+                            <span class="nav-item-count {% if not cart_count or cart_count == 0 %}d-none{% endif %}"
+                                id="cart-count-badge">{{ cart_count or 0 }}</span>
+                        </a>
+                    </div>
+                    <div class="user-auth">
+                        {% if session.loggedin %}
+                        <div class="user-profile-dropdown nav-item-dropdown">
+                            <a href="#" class="user-profile-trigger">
+                                <img src="{{ url_for('static', filename='images/default-avatar.jpg') }}"
+                                    alt="User Avatar" class="profile-pic">
+                                <span class="user-name-desktop">{{ session.full_name.split()[0] }}</span>
+                                <i class="bi bi-chevron-down"></i>
+                            </a>
+                            <div class="dropdown-menu">
+                                {% if session.role == 'buyer' %}
+                                <a href="{{ url_for('buyer.dashboard') }}"><i class="bi bi-speedometer2"></i> Buyer
+                                    Dashboard</a>
+                                <a href="{{ url_for('auth.profile') }}"><i class="bi bi-person-circle"></i> My Profile</a>
+                                <a href="{{ url_for('buyer.orders') }}"><i class="bi bi-box-seam"></i> My Orders</a>
+                                {% elif session.role == 'seller' %}
+                                <a href="{{ url_for('seller.dashboard') }}"><i class="bi bi-shop-window"></i> Seller
+                                    Dashboard</a>
+                                <a href="{{ url_for('auth.profile') }}"><i class="bi bi-person-circle"></i> My
+                                    Profile</a>
+                                {% elif session.role == 'admin' %}
+                                <a href="{{ url_for('admin.dashboard') }}"><i class="bi bi-speedometer2"></i> Admin
+                                    Dashboard</a>
+                                {% endif %}
+                                <div class="dropdown-divider"></div>
+                                <a href="{{ url_for('auth.logout') }}" class="logout-link"><i
+                                        class="bi bi-box-arrow-right"></i> Logout</a>
+                            </div>
+                        </div>
+                        {% else %}
+                        <a href="{{ url_for('auth.login') }}" class="btn btn-login">Login</a>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Mobile Icons -->
+                <div class="nav-mobile-options">
+                    <form action="{{ url_for('auth.search_page') }}" method="GET"
+                        class="nav-search-form modal-search-form">
+                        <input type="search" name="q" placeholder="Search products, brands and more...">
+                        <button type="submit" aria-label="Search"><i class="bi bi-search"></i></button>
+                    </form>
+                    <a href="{{ url_for('buyer.view_cart') if session.role == 'buyer' else '#' }}" class="nav-icon-link"
+                        aria-label="Cart"><i class="bi bi-cart3"></i></a>
+                    <button class="mobile-nav-toggle" id="mobile-nav-toggle" aria-label="Toggle navigation">
+                        <i class="bi bi-list"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Desktop Category Navbar -->
+
+        <!-- MODIFIED: Conditionally hide the category navbar -->
+        {% if request.endpoint not in ['auth.login', 'auth.register'] %}
+        <nav class="category-navbar-desktop">
+            <div class="container">
+                <ul class="category-links">
+                    <li class="nav-item-dropdown">
+                        <a href="{{ url_for('auth.category_products_page', category_id=1) }}">Smartphones <i class="bi bi-chevron-down"></i></a>
+                        <div class="dropdown-menu">
+                            <a href="{{ url_for('auth.category_products_page', category_id=1, subcategory_id=1) }}">Smartphones</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=1, subcategory_id=2) }}">Phone Cases</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=1, subcategory_id=3) }}">Chargers & Cables</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=1, subcategory_id=4) }}">Power Banks</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=1, subcategory_id=5) }}">Screen Protectors</a>
+                        </div>
+                    </li>
+                    <li class="nav-item-dropdown">
+                        <a href="{{ url_for('auth.category_products_page', category_id=2) }}">PC's<i class="bi bi-chevron-down"></i></a>
+                        <div class="dropdown-menu">
+                            <a href="{{ url_for('auth.category_products_page', category_id=2, subcategory_id=7) }}">Laptops</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=2, subcategory_id=8) }}">Desktops</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=2, subcategory_id=9) }}">Monitors</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=2, subcategory_id=10) }}">Keyboards & Mice</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=2, subcategory_id=11) }}">printers & Scanners</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=2, subcategory_id=12) }}">Storage Devices</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=2, subcategory_id=13) }}">Computer Components</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=2, subcategory_id=14) }}">Networking Equipments</a>
+
+                        </div>
+                    </li>
+                    <li class="nav-item-dropdown">
+                        <a href="{{ url_for('auth.category_products_page', category_id=3) }}">TV & Entertainment <i class="bi bi-chevron-down"></i></a>
+                        <div class="dropdown-menu">
+                            <a href="{{ url_for('auth.category_products_page', category_id=3, subcategory_id=15) }}">TVs</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=3, subcategory_id=16) }}">Projectors</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=3, subcategory_id=17) }}">Streaming devices</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=3, subcategory_id=18) }}">Home Theaters</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=3, subcategory_id=19) }}">Set top boxes</a>
+                        </div>
+                    </li>
+                    <li class="nav-item-dropdown">
+                        <a href="{{ url_for('auth.category_products_page', category_id=4) }}">Audio <i class="bi bi-chevron-down"></i></a>
+                        <div class="dropdown-menu">
+                            <a href="{{ url_for('auth.category_products_page', category_id=4, subcategory_id=20) }}">Headphones</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=4, subcategory_id=21) }}">Earbuds</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=4, subcategory_id=22) }}">Speakers</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=4, subcategory_id=23) }}">Soundbars</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=4, subcategory_id=24) }}">Home Audio systems</a>
+
+                        </div>
+                    </li>
+                    <li class="nav-item-dropdown">
+                        <a href="{{ url_for('auth.category_products_page', category_id=5) }}">Photography <i class="bi bi-chevron-down"></i></a>
+                        <div class="dropdown-menu">
+                            <a href="{{ url_for('auth.category_products_page', category_id=5, subcategory_id=25) }}">DSLR Cameras</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=5, subcategory_id=26) }}">Mirrorless cameras </a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=5, subcategory_id=27) }}">Action Cameras</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=5, subcategory_id=28) }}">Lenses</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=5, subcategory_id=29) }}">Tripods & Stablizers</a>
+                            
+                        </div>
+                    </li>
+                    <li class="nav-item-dropdown">
+                        <a href="{{ url_for('auth.category_products_page', category_id=6) }}">Wearables <i class="bi bi-chevron-down"></i></a>
+                        <div class="dropdown-menu">
+                            <a href="{{ url_for('auth.category_products_page', category_id=6, subcategory_id=31) }}">Smartwatches</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=6, subcategory_id=32) }}">Fitness Bands</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=6, subcategory_id=33) }}">VR Headsets</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=6, subcategory_id=34) }}">Smart Glasses</a>
+                        </div>
+                    </li>
+                    <li class="nav-item-dropdown">
+                        <a href="{{ url_for('auth.category_products_page', category_id=7) }}">Gaming <i class="bi bi-chevron-down"></i></a>
+                        <div class="dropdown-menu">
+                            <a href="{{ url_for('auth.category_products_page', category_id=7, subcategory_id=35) }}">Gaming Consoles</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=7, subcategory_id=36) }}">PC Gaming</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=7, subcategory_id=37) }}">Gaming Accessories</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=7, subcategory_id=38) }}">Video Games</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=7, subcategory_id=39) }}">Gaming Monitors</a>
+                        </div>
+                    </li>
+                    <li class="nav-item-dropdown">
+                        <a href="{{ url_for('auth.category_products_page', category_id=8) }}">Smart Home <i class="bi bi-chevron-down"></i></a>
+                        <div class="dropdown-menu">
+                            <a href="{{ url_for('auth.category_products_page', category_id=8, subcategory_id=40) }}">Smart Speakers</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=8, subcategory_id=41) }}">Smart Lighting</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=8, subcategory_id=42) }}">Home Security</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=8, subcategory_id=43) }}">kitchen Appliances</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=8, subcategory_id=44) }}">Vaccum Cleaners</a>
+                            <a href="{{ url_for('auth.category_products_page', category_id=8, subcategory_id=45) }}">Air Purifiers</a></div>
+                    </li>
+
+                </ul>
+            </div>
+        </nav>
+        {% endif %}
+
+
+
+    </header>
+
+    <!-- Mobile Sidebar -->
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+    <nav class="mobile-sidebar" id="mobile-sidebar">
+        <div class="sidebar-header">
+            {% if session.loggedin %}
+            <div class="sidebar-user-info">
+                <img src="{{ url_for('static', filename='images/default-avatar.jpg') }}" alt="User Avatar"
+                    class="profile-pic">
+                <span>Hello, {{ session.full_name.split()[0] }}</span>
+            </div>
+            {% else %}
+            <a href="{{ url_for('auth.login') }}" class="btn btn-login">Login / Sign Up</a>
+            {% endif %}
+            <button class="close-sidebar-btn" id="close-sidebar-btn"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <ul class="sidebar-links" id="sidebar-categories">
+            <li><a href="#"><i class="bi bi-heart"></i> Wishlist</a></li>
+            <li class="sidebar-divider"></li>
+        </ul>
+    </nav>
+
+    <!-- Mobile Search Modal -->
+    <div class="search-modal" id="search-modal">
+        <button class="close-search-btn" id="close-search-btn"><i class="bi bi-x-lg"></i></button>
+        <div class="search-modal-content">
+            <h3>Search for Products</h3>
+            <form action="#" method="GET" class="nav-search-form modal-search-form">
+                <input type="search" name="q" placeholder="Search products, brands and more...">
+                <button type="submit" aria-label="Search"><i class="bi bi-search"></i></button>
+            </form>
+        </div>
+    </div>
+
+    <main>
+        <div id="flash-container">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }} alert-dismissible fade show flash-message" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+        </div>
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Login Required Modal -->
+    <div class="modal fade" id="loginRequiredModal" tabindex="-1" aria-labelledby="loginRequiredLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content text-center">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="loginRequiredLabel">Sign In Required</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    You need to sign in to access your cart and wishlist.
+                </div>
+                <div class="modal-footer justify-content-center">
+                    <a href="{{ url_for('auth.login') }}" class="btn btn-primary">
+                        <i class="bi bi-box-arrow-in-right"></i> Sign In
+                    </a>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- FOOTER -->
+    <footer class="site-footer">
+        <div class="container-fluid">
+            <div class="footer-grid">
+                <div class="footer-column">
+                    <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Gadget Mart Logo"
+                        class="footer-logo"><span class="brand-text ms-2" style="color: white;">GadgetMart</span>
+                    <p class="footer-tagline">Your one-stop destination for the latest electronic gadgets.</p>
+                    <div class="social-links">
+                        <a href="#" aria-label="Facebook"><i class="bi bi-facebook"></i></a>
+                        <a href="#" aria-label="Twitter"><i class="bi bi-twitter-x"></i></a>
+                        <a href="#" aria-label="Instagram"><i class="bi bi-instagram"></i></a>
+                        <a href="#" aria-label="LinkedIn"><i class="bi bi-linkedin"></i></a>
+                    </div>
+                </div>
+                <div class="footer-column">
+                    <h4 class="footer-heading">Shop</h4>
+                    <ul class="footer-links">
+                        <li><a href="#">Accessories</a></li>
+                        <li><a href="#">Laptops</a></li>
+                        <li><a href="#">Phones</a></li>
+                        <li><a href="#">Smart Electronics</a></li>
+                    </ul>
+                </div>
+                <div class="footer-column">
+                    <h4 class="footer-heading">Support</h4>
+                    <ul class="footer-links">
+                        <li><a href="#">Contact Us</a></li>
+                        <li><a href="#">About Us</a></li>
+                        <li><a href="#">Shipping Information</a></li>
+                        <li><a href="#">Return Policy</a></li>
+                    </ul>
+                </div>
+                <div class="footer-column">
+                    <h4 class="footer-heading">Stay Connected</h4>
+                    <p>Subscribe to our newsletter to get the latest updates.</p>
+                    <form class="newsletter-form">
+                        <input type="email" placeholder="Enter your email">
+                        <button type="submit" aria-label="Subscribe"><i class="bi bi-arrow-right"></i></button>
+                    </form>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <div class="payment-options">
+                    <span>We accept:</span>
+                    <img src="{{ url_for('static', filename='images/payments/visa.jpg') }}" alt="Visa">
+                    <img src="{{ url_for('static', filename='images/payments/mastercard.jpg') }}" alt="Mastercard">
+                    <img src="{{ url_for('static', filename='images/payments/paypal.jpg') }}" alt="Paypal">
+                </div>
+                <p class="copyright-text">&copy; 2025 Gadget Mart. All Rights Reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/product-actions.js') }}"></script>
+
+    {% block scripts %}
+     <script>
+    // --- THIS IS THE NEW SCRIPT FOR AUTO-DISAPPEARING FLASH MESSAGES ---
+    document.addEventListener('DOMContentLoaded', function() {
+        // Find all flash messages with the 'alert-success' class
+        const successAlerts = document.querySelectorAll('#flash-container .alert-success.flash-message');
+
+        successAlerts.forEach(function(alert) {
+            // Wait 5 seconds (5000 milliseconds) before starting to fade out
+            setTimeout(function() {
+                // Use Bootstrap's built-in alert dismissal method
+                const bsAlert = new bootstrap.Alert(alert);
+                bsAlert.close();
+            }, 5000);
+        });
+    });
+    </script>
+    <script>
+    (function() {
+        'use strict';
+        function handleFlashMessages() {
+            const container = document.getElementById('flash-container');
+            if (!container) return;
+
+            const seenMessages = new Set();
+            const alertsToRemove = [];
+
+            // 1. De-duplicate messages
+            const allAlerts = container.querySelectorAll('.flash-message');
+            allAlerts.forEach(alert => {
+                const messageText = alert.textContent.trim().replace(/\s+/g, ' ');
+                if (seenMessages.has(messageText)) {
+                    alertsToRemove.push(alert);
+                } else {
+                    seenMessages.add(messageText);
+                }
+            });
+            alertsToRemove.forEach(alert => alert.remove());
+
+            // 2. Auto-dismiss SUCCESS messages
+            const successAlerts = container.querySelectorAll('.alert-success.flash-message');
+            successAlerts.forEach(function(alert) {
+                setTimeout(function() {
+                    const bsAlert = bootstrap.Alert.getOrCreateInstance(alert);
+                    if (bsAlert) {
+                        bsAlert.close();
+                    }
+                }, 5000); // 5 seconds
+            });
+        }
+        
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', handleFlashMessages);
+        } else {
+            handleFlashMessages();
+        }
+    })();
+    </script>
+    {% endblock %}
+</body>
+
+</html>

@@ -1,0 +1,27 @@
+<!-- /app/templates/emails/account_deactivation.html -->
+<!-- 
+    Used to notify a user that their account has been deactivated.
+    Required context variables:
+    - user_name: The full name of the user.
+    - reason: A string explaining the deactivation reason.
+-->
+{% extends "emails/base_email.html" %}
+{% block content %}
+    <h2 style="color: #dc3545;">Important Notice: Your Gadgetmart Account</h2>
+    <p style="color: #555555; line-height: 1.6;">
+        Hello {{ user_name }},
+    </p>
+    <p style="color: #555555; line-height: 1.6;">
+        This email is to inform you that your account on Gadgetmart has been deactivated by an administrator.
+    </p>
+    <p style="color: #555555; line-height: 1.6; border-left: 4px solid #dc3545; padding-left: 15px; background-color: #f8d7da; margin-top: 20px;">
+        <strong>Reason for deactivation:</strong><br>
+        {{ reason }}
+    </p>
+    <p style="color: #555555; line-height: 1.6; margin-top: 20px;">
+        This means you will no longer be able to log in or access your account services. If you have any pending orders or transactions, they may be affected.
+    </p>
+    <p style="color: #555555; line-height: 1.6;">
+        If you believe this is a mistake or wish to appeal this decision, please contact our support team directly by replying to <a href="mailto:support@gadgetmart.com">support@gadgetmart.com</a>.
+    </p>
+{% endblock %}

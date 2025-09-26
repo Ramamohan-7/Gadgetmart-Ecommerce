@@ -1,0 +1,535 @@
+{% extends "seller/base3.html" %}
+{% block title %}My Products{% endblock %}
+
+{% block styles %}
+{{ super() }}
+<style>
+    /* --- NEW MINIMALIST STAT CARD STYLES --- */
+    .stats-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        /* Responsive grid */
+        gap: 1.5rem;
+    }
+
+    .stat-card {
+        background-color: #ffffff;
+        border-radius: 16px;
+        box-shadow: 0 8px 25px rgba(0, 31, 77, 0.06);
+        border: 1px solid #f0f0f0;
+        padding: 1.5rem;
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+        transition: all 0.3s ease;
+        cursor: pointer;
+    }
+
+    .stat-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 12px 30px rgba(0, 31, 77, 0.1);
+    }
+
+    .stat-icon {
+        width: 60px;
+        height: 60px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.8rem;
+        flex-shrink: 0;
+    }
+
+    .stat-value {
+        font-size: 2rem;
+        font-weight: 700;
+        color: #001f4d;
+        /* Navy Blue */
+        line-height: 1;
+    }
+
+    .stat-label {
+        font-size: 0.9rem;
+        color: #6c757d;
+        /* Muted text color */
+        margin-bottom: 0.25rem;
+    }
+
+    .stat-subtext {
+        font-size: 0.8rem;
+        color: #adb5bd;
+    }
+
+    /* Specific Icon Background Colors */
+    .stat-icon.total {
+        background-color: #eef7ff;
+        color: #0d6efd;
+    }
+
+    .stat-icon.active {
+        background-color: #e5f7f0;
+        color: #198754;
+    }
+
+    .stat-icon.pending {
+        background-color: #fff8e1;
+        color: #ffc107;
+    }
+
+    .stat-icon.low-stock {
+        background-color: #fbe9e7;
+        color: #dc3545;
+    }
+
+    /* Special style for the low stock card itself */
+    .stat-card.low-stock-card {
+        background-color: #fff9f9;
+        border-color: #ffdddd;
+    }
+
+    /* Keep all your other existing, correct styles for the table and actions */
+    .table-themed thead th {
+        background-color: #f7f9fc;
+    }
+
+    .status-badge {
+        padding: 0.3em 0.65em;
+        font-size: 0.75em;
+        border-radius: 50rem;
+        font-weight: 700;
+    }
+
+    .product-image-thumb {
+        width: 60px;
+        height: 60px;
+        object-fit: cover;
+        border-radius: 8px;
+        border: 1px solid #eee;
+    }
+
+    .product-name-cell {
+        word-break: break-word;
+        font-weight: 600;
+    }
+
+    .product-name-cell a {
+        color: #001f4d;
+        text-decoration: none;
+        transition: color 0.2s ease;
+    }
+
+    .product-name-cell a:hover {
+        color: var(--profile-accent);
+    }
+
+    .actions-cell {
+        text-align: center;
+    }
+
+    .action-btn-3d {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        font-size: 1.1rem;
+        border: none;
+        border-radius: 50%;
+        margin: 0 4px;
+        color: white;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        transition: all 0.2s ease-in-out;
+    }
+
+    .action-btn-3d:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    .action-btn-3d:disabled {
+        background: #adb5bd !important;
+        cursor: not-allowed;
+        box-shadow: none;
+        transform: none;
+    }
+
+    .btn-activate {
+        background: linear-gradient(45deg, #28a745, #218838);
+    }
+
+    .btn-deactivate {
+        background: linear-gradient(45deg, #6c757d, #5a6268);
+    }
+
+    .btn-stock {
+        background: linear-gradient(45deg, #17a2b8, #138496);
+    }
+
+    .btn-delete {
+        background: linear-gradient(45deg, #dc3545, #c82333);
+    }
+
+    /* === UPDATED STYLES FOR TABLE ALIGNMENT AND WIDTH === */
+    .table-themed .product-col {
+        /* Set a flexible base width for the product column */
+        width: 35%;
+    }
+
+    .table-themed .price-col,
+    .table-themed .stock-col {
+        /* Set a fixed, smaller width for other columns */
+        width: 12%;
+    }
+
+    .table-themed .status-col,
+    .table-themed .actions-col {
+        /* Set a fixed width for the status and actions columns */
+        width: 15%;
+        text-align: center;
+    }
+
+    /* Use flexbox to align image and text vertically in the product column */
+    .product-name-cell.d-flex {
+        align-items: center;
+    }
+
+    /* Ensure the product image and text have proper spacing and wrapping */
+    .product-name-cell>a {
+        flex-grow: 1;
+        display: block;
+        word-wrap: break-word;
+        /* Prevents overflow of very long names */
+        white-space: normal;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 dashboard-container">
+    <div class="stats-row mb-4" id="stats-container">
+        <div class="col-12 text-center p-4">
+            <div class="spinner-border text-primary"></div>
+        </div>
+    </div>
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-3 gap-2">
+        <h3 class="mb-0 dashboard-heading">Manage My Products</h3>
+        <div class="d-flex align-items-center gap-2">
+            <label class="mb-0 me-2 small fw-bold">Filter:</label>
+            <select id="productsFilter" class="form-select-sm filter-select">
+                <option value="all">All Products</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+                <option value="approved">Approved</option>
+                <option value="pending">Pending</option>
+                <option value="rejected">Rejected</option>
+                <option value="low_stock">Low Stock</option>
+            </select>
+        </div>
+    </div>
+    <div class="card card-3d" id="productsTableCard">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 table-themed">
+                    <thead></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-2"></div>
+    </div>
+</div>
+<div class="modal fade" id="confirmModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="confirmModalLabel"></h5><button type="button" class="btn-close"
+                    data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="confirmModalBody"></div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary"
+                    data-bs-dismiss="modal">Cancel</button><button type="button" class="btn btn-primary"
+                    id="confirmActionBtn">Confirm</button></div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="stockModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Update Stock</h5><button type="button" class="btn-close"
+                    data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Update stock for <strong id="stockProductName"></strong>:</p><input type="number" id="newStockInput"
+                    class="form-control" min="0">
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary"
+                    data-bs-dismiss="modal">Cancel</button><button type="button" class="btn btn-primary"
+                    id="confirmStockUpdateBtn">Update Stock</button></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+    (function () {
+        'use strict';
+        const tableStates = {
+            products: {
+                page: 1,
+                limit: 10,
+                filter: 'all'
+            }
+        };
+        const filterSelect = document.getElementById('productsFilter');
+        const statsContainer = document.getElementById('stats-container');
+        const confirmModal = new bootstrap.Modal(document.getElementById('confirmModal'));
+        const stockModal = new bootstrap.Modal(document.getElementById('stockModal'));
+        let currentAction = null;
+
+        function initializePage() {
+            filterSelect.addEventListener('change', (e) => {
+                tableStates.products.filter = e.target.value;
+                tableStates.products.page = 1;
+                fetchTableData();
+            });
+            document.getElementById('confirmActionBtn').addEventListener('click', () => {
+                if (currentAction) currentAction();
+                confirmModal.hide();
+            });
+            document.getElementById('confirmStockUpdateBtn').addEventListener('click', () => {
+                if (currentAction) currentAction();
+                stockModal.hide();
+            });
+            statsContainer.addEventListener('click', handleStatCardClick);
+            loadAllData();
+        }
+
+        async function loadAllData() {
+            await Promise.all([loadStats(), fetchTableData()]);
+        }
+
+        async function loadStats() {
+            try {
+                const response = await fetch('/seller/api/products_page_stats');
+                const {
+                    stats
+                } = await response.json();
+
+                statsContainer.innerHTML = `
+                <div class="stat-card" data-filter="all">
+                    <div class="stat-icon total"><i class="bi bi-box-seam"></i></div>
+                    <div><div class="stat-label">Total Products</div><div class="stat-value" data-value="${stats.totalProducts}">0</div></div>
+                </div>
+                <div class="stat-card" data-filter="active">
+                    <div class="stat-icon active"><i class="bi bi-patch-check-fill"></i></div>
+                    <div><div class="stat-label">Active Products</div><div class="stat-value" data-value="${stats.activeProducts}">0</div></div>
+                </div>
+                <div class="stat-card" data-filter="pending">
+                    <div class="stat-icon pending"><i class="bi bi-clock-history"></i></div>
+                    <div><div class="stat-label">Pending Approval</div><div class="stat-value" data-value="${stats.pendingApproval}">0</div><div class="stat-subtext">Rejected: ${stats.rejectedProducts}</div></div>
+                </div>
+                <div class="stat-card low-stock-card" data-filter="low_stock">
+                    <div class="stat-icon low-stock"><i class="bi bi-exclamation-triangle-fill"></i></div>
+                    <div><div class="stat-label">Low Stock</div><div class="stat-value" data-value="${stats.lowStock}">0</div></div>
+                </div>
+                `;
+
+                statsContainer.querySelectorAll('.stat-value').forEach(el => {
+                    animateCountUp(el, parseInt(el.dataset.value, 10));
+                });
+            } catch (e) {
+                console.error("Failed to load stats:", e);
+                statsContainer.innerHTML = '<div class="col-12"><div class="alert alert-danger">Could not load statistics.</div></div>';
+            }
+        }
+
+        async function fetchTableData() {
+            const state = tableStates.products;
+            const url = `/seller/api/products_table?page=${state.page}&limit=${state.limit}&filter=${state.filter}`;
+            const tbody = document.querySelector('#productsTableCard tbody');
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center p-4"><div class="spinner-border spinner-border-sm"></div></td></tr>`;
+            try {
+                const response = await fetch(url);
+                const result = await response.json();
+                renderTable('products', result.data, result.pagination);
+            } catch (error) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center p-4 text-danger">Could not load products.</td></tr>`;
+            }
+        }
+
+        function animateCountUp(element, endValue, duration = 1500) {
+            if (!element) return;
+            let startValue = 0;
+            let startTime = null;
+            const step = (timestamp) => {
+                if (!startTime) startTime = timestamp;
+                const progress = Math.min((timestamp - startTime) / duration, 1);
+                const easedProgress = 1 - Math.pow(1 - progress, 3);
+                const currentValue = Math.floor(easedProgress * (endValue - startValue) + startValue);
+                element.textContent = currentValue.toLocaleString();
+                if (progress < 1) {
+                    window.requestAnimationFrame(step);
+                } else {
+                    element.textContent = endValue.toLocaleString();
+                }
+            };
+            window.requestAnimationFrame(step);
+        }
+
+        function handleStatCardClick(event) {
+            const card = event.target.closest('.stat-card');
+            if (card && card.dataset.filter) {
+                const filterValue = card.dataset.filter;
+                filterSelect.value = filterValue;
+                tableStates.products.filter = filterValue;
+                tableStates.products.page = 1;
+                fetchTableData();
+            }
+        }
+
+        async function performApiAction(endpoint, body) {
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(body)
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || 'An unknown error occurred');
+                await loadAllData();
+            } catch (error) {
+                console.error('API Action Failed:', error);
+                alert(`Error: ${error.message}`);
+            }
+        }
+
+        window.handleStatusChange = (productId, productName, isActive) => {
+            const action = isActive ? 'Deactivate' : 'Activate';
+            document.getElementById('confirmModalLabel').textContent = `Confirm ${action} Product`;
+            document.getElementById('confirmModalBody').textContent = `Are you sure you want to ${action.toLowerCase()} the product "${productName}"?`;
+            currentAction = () => performApiAction('/seller/api/update_product_status', {
+                productId,
+                isActive: !isActive
+            });
+            confirmModal.show();
+        };
+
+        window.handleStockUpdate = (productId, productName, currentStock) => {
+            document.getElementById('stockProductName').textContent = productName;
+            const stockInput = document.getElementById('newStockInput');
+            stockInput.value = currentStock;
+            currentAction = () => performApiAction('/seller/api/update_product_stock', {
+                productId,
+                newStock: stockInput.value
+            });
+            stockModal.show();
+        };
+
+        window.handleDelete = (productId, productName) => {
+            document.getElementById('confirmModalLabel').textContent = `Confirm Deletion`;
+            document.getElementById('confirmModalBody').innerHTML = `Are you sure you want to permanently delete <strong>"${productName}"</strong>?`;
+            currentAction = () => performApiAction('/seller/api/delete_product', {
+                productId
+            });
+            confirmModal.show();
+        };
+
+        function escapeJs(str) {
+            if (str === null || str === undefined) return '';
+            return JSON.stringify(str).slice(1, -1);
+        }
+
+        window.tableHeaderGenerators = {
+            products: () => `<tr><th class="product-col">Product</th><th>Price</th><th>Stock</th><th class="text-center">Activity</th><th class="text-center">Approval</th><th class="actions-col">Actions</th></tr>`
+        };
+
+        window.tableRowGenerators = {
+            products: p => {
+                const activityBadge = p.is_active ? `<span class="status-badge bg-success text-white">Active</span>` : `<span class="status-badge bg-secondary text-white">Inactive</span>`;
+                const approvalMap = {
+                    'approved': 'bg-success text-white',
+                    'pending': 'bg-warning text-dark',
+                    'rejected': 'bg-danger text-white'
+                };
+                const approvalClass = approvalMap[p.approval_status] || 'bg-secondary';
+                const approvalText = p.approval_status.charAt(0).toUpperCase() + p.approval_status.slice(1);
+                const isAdminLocked = p.approval_status === 'rejected' || p.last_deactivated_by === 'admin';
+                const toggleButtonDisabled = isAdminLocked ? 'disabled title="Status set by admin and cannot be changed."' : '';
+                const statusToggleBtn = p.is_active
+                    ? `<button class="action-btn-3d btn-deactivate" title="Deactivate" onclick="handleStatusChange(${p.product_id}, '${escapeJs(p.name)}', true)" ${toggleButtonDisabled}><i class="bi bi-power"></i></button>`
+                    : `<button class="action-btn-3d btn-activate" title="Activate" onclick="handleStatusChange(${p.product_id}, '${escapeJs(p.name)}', false)" ${toggleButtonDisabled}><i class="bi bi-power"></i></button>`;
+
+                const productDetailUrl = "{{ url_for('auth.product_detail_page', product_id=0) }}".replace('0', p.product_id);
+
+                return `<tr>
+                <td class="product-name-cell d-flex align-items-center"><img src="/static/${p.image_url ? 'images/product_images/' + p.image_url : 'images/placeholder.png'}" class="product-image-thumb me-3"><a href="${productDetailUrl}" target="_blank">${p.name}</a></td>
+                <td class="price-cell">₹${parseFloat(p.price).toFixed(2)}</td><td>${p.stock_quantity}</td>
+                <td class="text-center">${activityBadge}</td><td class="text-center"><span class="status-badge ${approvalClass}">${approvalText}</span></td>
+                <td class="actions-cell">${statusToggleBtn}<button class="action-btn-3d btn-stock" title="Update Stock" onclick="handleStockUpdate(${p.product_id}, '${escapeJs(p.name)}', ${p.stock_quantity})"><i class="bi bi-box-fill"></i></button><button class="action-btn-3d btn-delete" title="Delete" onclick="handleDelete(${p.product_id}, '${escapeJs(p.name)}')"><i class="bi bi-trash-fill"></i></button></td>
+                </tr>`;
+            }
+        };
+
+        function renderTable(tableName, data, pagination) {
+            const tableCard = document.getElementById(`${tableName}TableCard`);
+            const thead = tableCard.querySelector('thead');
+            const tbody = tableCard.querySelector('tbody');
+            const footer = tableCard.querySelector('.card-footer');
+            thead.innerHTML = window.tableHeaderGenerators[tableName]();
+            tbody.innerHTML = '';
+            if (!data || data.length === 0) {
+                const colspan = thead.querySelector('tr').children.length;
+                tbody.innerHTML = `<tr><td colspan="${colspan}" class="text-center text-muted p-4">No products found.</td></tr>`;
+            } else {
+                data.forEach(item => tbody.insertAdjacentHTML('beforeend', window.tableRowGenerators[tableName](item)));
+            }
+            renderPaginationControls(tableName, pagination, footer);
+        }
+
+        function renderPaginationControls(tableName, pagination, footer) {
+            const {
+                current_page,
+                total_pages,
+                total_records
+            } = pagination;
+            const state = tableStates[tableName];
+            let links = '';
+            if (total_pages > 1) {
+                links += `<li class="page-item ${current_page === 1 ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${current_page - 1}">&laquo;</a></li>`;
+                for (let i = 1; i <= total_pages; i++) {
+                    if (i === current_page) links += `<li class="page-item active"><a class="page-link" href="#">${i}</a></li>`;
+                    else if (Math.abs(i - current_page) < 2 || i === 1 || i === total_pages) links += `<li class="page-item"><a class="page-link" href="#" data-page="${i}">${i}</a></li>`;
+                    else if (Math.abs(i - current_page) === 2) links += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+                }
+                links += `<li class="page-item ${current_page === total_pages ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${current_page + 1}">&raquo;</a></li>`;
+            }
+            footer.innerHTML = `<div class="d-flex align-items-center gap-2"><select class="form-select form-select-sm filter-select" style="width: auto;"><option value="10">10</option><option value="25">25</option></select><span class="text-muted small">rows</span></div><span class="text-muted small">Page ${current_page} of ${total_pages}</span><nav><ul class="pagination pagination-sm mb-0">${links}</ul></nav>`;
+            const limitSelect = footer.querySelector('select');
+            limitSelect.value = state.limit;
+            limitSelect.addEventListener('change', (e) => {
+                state.limit = parseInt(e.target.value, 10);
+                state.page = 1;
+                fetchTableData();
+            });
+            footer.querySelectorAll('.page-link').forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const newPage = parseInt(e.target.dataset.page, 10);
+                    if (newPage && state.page !== newPage) {
+                        state.page = newPage;
+                        fetchTableData();
+                    }
+                });
+            });
+        }
+
+        initializePage();
+    })();
+</script>
+{% endblock %}

@@ -1,0 +1,126 @@
+{% extends "admin/base2.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+
+{% block content %}
+<div class="dashboard-container container-fluid py-4">
+
+  <div class="d-flex align-items-center justify-content-between mb-3">
+    <h3 class="mb-0 dashboard-heading">Admin Dashboard</h3>
+    <div class="d-flex align-items-center gap-2">
+      <label class="mb-0 me-2">Range</label>
+      <select id="globalFilter" class="form-select form-select-sm">
+        <option value="day">Today</option>
+        <option value="week">Week</option>
+        <option value="month" selected>Month</option>
+        <option value="year">Year</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Stats row (gradient backgrounds, 3D icons, animated count) -->
+  <div class="stats-row mb-4">
+
+    <div id="card-earnings" class="stat-card card-lg gradient-earnings" data-target-url="{{ url_for('admin.reports') }}">
+      <div class="card-body d-flex align-items-center gap-3">
+        <div class="stat-icon icon-3d earnings">
+          <i class="bi bi-currency-rupee"></i>
+        </div>
+        <div class="flex-grow-1">
+          <div class="small text-muted">Total Earnings</div>
+          <div class="stat-value" data-value="{{ stats.total_earnings }}">₹0</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="card-users" class="stat-card card-lg gradient-users" data-target-url="{{ url_for('admin.user_management') }}">
+      <div class="card-body d-flex align-items-center gap-3">
+        <div class="stat-icon icon-3d users">
+          <i class="bi bi-people-fill"></i>
+        </div>
+        <div class="flex-grow-1">
+          <div class="small text-muted">Total Users</div>
+          <div class="stat-value" data-value="{{ stats.total_users|int }}">0</div>
+          <div class="small text-muted mt-1">Buyers: <span class="sub-buyers">{{ stats.buyers }}</span> | Sellers: <span class="sub-sellers">{{ stats.sellers }}</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="card-approvals" class="stat-card card-lg gradient-approvals" data-target-url="{{ url_for('admin.process_approval') }}">
+      <div class="card-body d-flex align-items-center gap-3">
+        <div class="stat-icon icon-3d approvals">
+          <i class="bi bi-check2-circle"></i>
+        </div>
+        <div class="flex-grow-1">
+          <div class="small text-muted">Approval Requests</div>
+          <div class="stat-value" data-value="{{ stats.total_requests|int }}">0</div>
+          <div class="small text-muted mt-1">Sellers: <span class="sub-seller-req">{{ stats.seller_requests }}</span> | Products: <span class="sub-product-req">{{ stats.product_requests }}</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="card-orders" class="stat-card card-lg gradient-orders" data-target-url="{{ url_for('admin.view_all_orders') }}">
+      <div class="card-body d-flex align-items-center gap-3">
+        <div class="stat-icon icon-3d orders">
+          <i class="bi bi-basket3"></i>
+        </div>
+        <div class="flex-grow-1">
+          <div class="small text-muted">Orders</div>
+          <div class="stat-value" data-value="{{ stats.total_orders|int }}">0</div>
+          <div class="small text-muted mt-1">Processed: <span class="sub-processed-orders">{{ stats.processed_orders }}</span> | Pending: <span class="sub-pending-orders">{{ stats.pending_orders }}</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Charts (kept same ids and markup so JS works) -->
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <div>Revenue Trend</div>
+          <select class="form-select form-select-sm chart-filter" data-endpoint="{{ url_for('admin.api_revenue') if false else '/admin/api/revenue' }}">
+            <option value="day">Today</option>
+            <option value="week">Week</option>
+            <option value="month" selected>Month</option>
+            <option value="year">Year</option>
+          </select>
+        </div>
+        <div class="card-body p-3">
+          <canvas id="chartRevenue" height="320"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="card">
+        <div class="card-header">
+          <div>Sales Per Category (This Month)</div>
+        </div>
+        <div class="card-body p-3">
+          <canvas id="chartCategory" height="320"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12">
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <div>Orders Trend</div>
+          <select class="form-select form-select-sm chart-filter" data-endpoint="{{ url_for('admin.api_orders_graph') if false else '/admin/api/orders_graph' }}">
+            <option value="day">Today</option>
+            <option value="week">Week</option>
+            <option value="month" selected>Month</option>
+            <option value="year">Year</option>
+          </select>
+        </div>
+        <div class="card-body p-3">
+          <canvas id="chartOrders" height="320"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}
