@@ -1115,80 +1115,55 @@ def search_api():
 
 @auth_bp.route('/products')
 def all_products_page():
-    """
-    Renders the main product listing page and fetches all necessary data for the filter sidebar.
-    """
-    db = get_db()
-    cursor = db.cursor(dictionary=True)
-    try:
-        # Fetch categories and their subcategories with product counts
-        cursor.execute("""
-            SELECT c.category_id, c.name as category_name, sc.subcategory_id, sc.name as subcategory_name
-            FROM categories c
-            JOIN subcategories sc ON c.category_id = sc.category_id
-            JOIN products p ON sc.subcategory_id = p.subcategory_id
-            WHERE p.approval_status = 'approved' AND p.is_active = TRUE
-            GROUP BY c.category_id, c.name, sc.subcategory_id, sc.name
-            ORDER BY c.name ASC, sc.name ASC;
-        """)
-        filter_data_raw = cursor.fetchall()
-
-        # Process into a nested structure for the template
-        categories = []
-        temp_cats = {}
-        for row in filter_data_raw:
-            cat_id = row['category_id']
-            if cat_id not in temp_cats:
-                temp_cats[cat_id] = {"category_id": cat_id, "name": row['category_name'], "subcategories": []}
-            temp_cats[cat_id]['subcategories'].append({"subcategory_id": row['subcategory_id'], "name": row['subcategory_name']})
-        categories = list(temp_cats.values())
-        
-        # Fetch all unique brands with product counts
-        cursor.execute("""
-            SELECT brand, COUNT(product_id) as product_count FROM products
-            WHERE approval_status = 'approved' AND is_active = TRUE AND brand IS NOT NULL AND brand != ''
-            GROUP BY brand ORDER BY brand ASC;
-        """)
-        brands = cursor.fetchall()
-        
-        # Fetch max price for the slider
-        cursor.execute("SELECT CEIL(MAX(price)) as max_price FROM products WHERE approval_status = 'approved' AND is_active = TRUE")
-        max_price = (cursor.fetchone() or {}).get('max_price') or 50000
-
-        return render_template('all_products.html', categories=categories, brands=brands, max_price=max_price)
-    finally:
-        if cursor: cursor.close()
+    """ Renders the product listing page shell. All data is loaded dynamically. """
+    category_id = request.args.get('category', type=int)
+    category = None
+    if category_id:
+        db = get_db()
+        cursor = db.cursor(dictionary=True)
+        cursor.execute("SELECT name, category_id FROM categories WHERE category_id = %s", (category_id,))
+        category = cursor.fetchone()
+        cursor.close()
+    return render_template('all_products.html', category=category)
 
 
 # @auth_bp.route('/api/products')
 # def all_products_api():
 #     """
-#     API endpoint that performs the actual filtering and sorting of all products.
-#     This version fixes the DISTINCT vs ORDER BY SQL error.
+#     A single, powerful API to fetch products with comprehensive filtering.
+#     Handles both the general /products page and specific category pages.
 #     """
 #     try:
 #         db = get_db()
-        
-#         # --- GATHER ALL FILTER PARAMETERS (Unchanged) ---
-#         category_ids = request.args.getlist('category')
-#         subcategory_ids = request.args.getlist('subcategory')
+#         # All filters are read from request args
+#         category_id = request.args.get('category_id', type=int)
+#         subcategories = request.args.getlist('subcategory')
 #         brands = request.args.getlist('brand')
-#         min_price = request.args.get('min_price', type=float)
-#         max_price = request.args.get('max_price', type=float)
 #         rating = request.args.get('rating', type=int)
-#         sort_by = request.args.get('sort', 'newest')
+#         min_price = request.args.get("min_price", 0, type=float)
+#         max_price = request.args.get("max_price", type=float)
+#         sort = request.args.get("sort", "newest")
+#         page = request.args.get("page", 1, type=int)
+#         limit = request.args.get("limit", 12, type=int)
 
-#         # --- BUILD THE SQL QUERY SAFELY (Unchanged) ---
+#         order_clause = {
+#             "newest": "ORDER BY p.created_at DESC", "price_asc": "ORDER BY p.price ASC",
+#             "price_desc": "ORDER BY p.price DESC", "rating": "ORDER BY p.rating DESC"
+#         }.get(sort, "ORDER BY p.created_at DESC")
+
 #         conditions = ["p.approval_status = 'approved'", "p.is_active = TRUE"]
 #         params = []
-#         if category_ids:
-#             conditions.append(f"p.category_id IN ({', '.join(['%s'] * len(category_ids))})")
-#             params.extend(category_ids)
-#         if subcategory_ids:
-#             conditions.append(f"p.subcategory_id IN ({', '.join(['%s'] * len(subcategory_ids))})")
-#             params.extend(subcategory_ids)
+
+#         if category_id:
+#             conditions.append("p.category_id = %s")
+#             params.append(category_id)
+#         if subcategories:
+#             placeholders = ', '.join(['%s'] * len(subcategories))
+#             conditions.append(f"p.subcategory_id IN ({placeholders})")
+#             params.extend(subcategories)
 #         if brands:
-#             conditions.append(f"p.brand IN ({', '.join(['%s'] * len(brands))})")
+#             placeholders = ', '.join(['%s'] * len(brands))
+#             conditions.append(f"p.brand IN ({placeholders})")
 #             params.extend(brands)
 #         if rating:
 #             conditions.append("p.rating >= %s")
@@ -1199,222 +1174,187 @@ def all_products_page():
 #         if max_price is not None:
 #             conditions.append("p.price <= %s")
 #             params.append(max_price)
-            
-#         # --- THIS IS THE PRIMARY FIX: Adjust ORDER BY and SELECT clauses ---
-        
-#         order_clause = "ORDER BY p.created_at DESC" # Default
-#         extra_select_columns = ", p.created_at" # Default extra column for sorting
-        
-#         if sort_by == 'price_asc':
-#             order_clause = "ORDER BY p.price ASC"
-#             extra_select_columns = ", p.price" # price is already in the SELECT list
-#         elif sort_by == 'price_desc':
-#             order_clause = "ORDER BY p.price DESC"
-#             extra_select_columns = ", p.price" # price is already in the SELECT list
-#         elif sort_by == 'rating':
-#             order_clause = "ORDER BY p.rating DESC"
-#             extra_select_columns = ", p.rating" # Add rating to the SELECT list for sorting
-            
+
 #         where_clause = " WHERE " + " AND ".join(conditions)
-        
-#         base_query = f"""
-#             FROM products p
-#             LEFT JOIN (SELECT product_id, image_url FROM product_images WHERE is_primary = TRUE) pi ON p.product_id = pi.product_id
-#             {where_clause}
-#         """
-        
-#         count_query = f"SELECT COUNT(DISTINCT p.product_id) as total {base_query}"
-        
-#         # The data query now includes the extra column needed for the specific sort order
-#         data_query = f"SELECT DISTINCT p.product_id, p.name, p.price, pi.image_url {extra_select_columns} {base_query} {order_clause}"
-#         # --- END OF PRIMARY FIX ---
+#         base_query = f"FROM products p LEFT JOIN (SELECT product_id, image_url FROM product_images WHERE is_primary = TRUE) pi ON p.product_id = pi.product_id {where_clause}"
+#         data_query = f"SELECT p.product_id, p.name, p.price, pi.image_url, p.rating, p.created_at {base_query} {order_clause}"
+#         count_query = f"SELECT COUNT(p.product_id) as total {base_query}"
         
 #         paginated_result = execute_paginated_query(data_query, tuple(params), count_query, tuple(params))
-        
 #         return jsonify(paginated_result)
-
 #     except Exception as e:
-#         current_app.logger.error(f"FATAL ERROR in all products API: {e}", exc_info=True)
-#         return jsonify({
-#             "error": "An error occurred while filtering products.",
-#             "data": [],
-#             "pagination": {"current_page": 1, "total_pages": 1, "total_records": 0}
-#         }), 500
+#         current_app.logger.exception("FATAL ERROR in all_products_api")
+#         return jsonify({"error": "An internal server error occurred."}), 500
 
-# gadget_mart/app/routes/auth.py
-
-
-@auth_bp.route("/api/products")
+@auth_bp.route('/api/products')
 def all_products_api():
-    """
-    Fetch all approved & active products with optional search and price filters.
-    Supports sorting by newest, price, or rating and returns paginated JSON.
-    """
-    q = request.args.get("q", "")
-    min_price = request.args.get("min_price", 0, type=float)
-    max_price = request.args.get("max_price", 1e12, type=float)
-    sort = request.args.get("sort", "newest")
-    page = request.args.get("page", 1, type=int)
-    limit = request.args.get("limit", 9, type=int)
+    """ A single, powerful API to fetch products with comprehensive filtering. """
+    try:
+        # --- GATHER ALL FILTER PARAMETERS ---
+        category_id = request.args.get('category', type=int)
+        subcategories = request.args.getlist('subcategory')
+        brands = request.args.getlist('brand')
+        rating = request.args.get('rating', type=int)
+        min_price = request.args.get("min_price", 0, type=float)
+        max_price = request.args.get("max_price", type=float)
+        sort = request.args.get("sort", "newest")
 
-    order_clause = {
-        "newest": "ORDER BY created_at DESC",
-        "price_asc": "ORDER BY price ASC",
-        "price_desc": "ORDER BY price DESC",
-        "rating": "ORDER BY rating DESC"
-    }.get(sort, "ORDER BY created_at DESC")
+        order_clause = {
+            "newest": "ORDER BY p.created_at DESC", "price_asc": "ORDER BY p.price ASC",
+            "price_desc": "ORDER BY p.price DESC", "rating": "ORDER BY p.rating DESC"
+        }.get(sort, "ORDER BY p.created_at DESC")
 
-    # Base WHERE + JOIN
-    base_query = """
-        FROM products p
-        LEFT JOIN (
-            SELECT product_id, image_url
-            FROM product_images
-            WHERE is_primary = TRUE
-        ) pi ON p.product_id = pi.product_id
-        WHERE p.approval_status = 'approved'
-          AND p.is_active = TRUE
-          AND p.price BETWEEN %s AND %s
-    """
+        conditions, params = ["p.approval_status = 'approved'", "p.is_active = TRUE"], []
 
-    params = [min_price, max_price]
+        # --- THIS IS THE CORRECTED FILTERING LOGIC ---
+        # If specific subcategories are chosen, they take highest priority.
+        if subcategories:
+            placeholders = ', '.join(['%s'] * len(subcategories))
+            conditions.append(f"p.subcategory_id IN ({placeholders})")
+            params.extend(subcategories)
+        # Otherwise, if a main category is active, filter by that.
+        elif category_id:
+            conditions.append("p.category_id = %s")
+            params.append(category_id)
+        
+        if brands:
+            placeholders = ', '.join(['%s'] * len(brands))
+            conditions.append(f"p.brand IN ({placeholders})")
+            params.extend(brands)
+        if rating:
+            conditions.append("p.rating >= %s")
+            params.append(rating)
+        if min_price is not None:
+            conditions.append("p.price >= %s")
+            params.append(min_price)
+        if max_price is not None:
+            conditions.append("p.price <= %s")
+            params.append(max_price)
 
-    if q:
-        base_query += " AND (p.name LIKE %s OR p.description LIKE %s)"
-        like = f"%{q}%"
-        params.extend([like, like])
+        where_clause = " WHERE " + " AND ".join(conditions)
+        base_query_from = f"FROM products p LEFT JOIN (SELECT product_id, image_url FROM product_images WHERE is_primary = TRUE) pi ON p.product_id = pi.product_id {where_clause}"
+        
+        data_query = f"SELECT p.product_id, p.name, p.price, pi.image_url, p.rating, p.created_at {base_query_from} {order_clause}"
+        count_query = f"SELECT COUNT(p.product_id) as total {base_query_from}"
+        
+        # DEFINITIVE FIX: Calling execute_paginated_query with the correct 4 arguments.
+        paginated_result = execute_paginated_query(
+            data_query, 
+            tuple(params), 
+            count_query, 
+            tuple(params)
+        )
+        
+        return jsonify(paginated_result)
+    except Exception as e:
+        current_app.logger.exception("FATAL ERROR in all_products_api")
+        return jsonify({"error": "An internal server error occurred."}), 500
 
-    # ✅ Use GROUP BY to allow ORDER BY created_at
-    data_query = f"""
-        SELECT p.product_id,
-               p.name,
-               p.price,
-               COALESCE(pi.image_url, '') AS image_url,
-               MAX(p.created_at) AS created_at,
-               COALESCE(p.rating, 0) AS rating
-        {base_query}
-        GROUP BY p.product_id, p.name, p.price, pi.image_url, p.rating
-        {order_clause}
-    """
 
-    count_query = f"""
-        SELECT COUNT(DISTINCT p.product_id)
-        {base_query}
-    """
+    
+@auth_bp.route('/api/filters')
+def get_filters():
+    """ A single, context-aware API to get all filters. """
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+    category_id = request.args.get('category_id', type=int)
+    try:
+        # Always fetch all categories for the sidebar display
+        cursor.execute("SELECT c.category_id, c.name as category_name, sc.subcategory_id, sc.name as subcategory_name FROM categories c JOIN subcategories sc ON c.category_id = sc.category_id WHERE (SELECT COUNT(*) FROM products p WHERE p.subcategory_id = sc.subcategory_id AND p.approval_status = 'approved' AND p.is_active = TRUE) > 0 ORDER BY c.name ASC, sc.name ASC;")
+        category_data, categories, temp_cats = cursor.fetchall(), [], {}
+        for row in category_data:
+            cat_id = row['category_id']
+            if cat_id not in temp_cats: temp_cats[cat_id] = {"category_id": cat_id, "name": row['category_name'], "subcategories": []}
+            temp_cats[cat_id]['subcategories'].append({"subcategory_id": row['subcategory_id'], "name": row['subcategory_name']})
+        categories = list(temp_cats.values())
 
-    paginated_result = execute_paginated_query(
-        data_query, tuple(params),
-        count_query, tuple(params),
-        page, limit
-    )
-    return jsonify(paginated_result)
+        if category_id:
+            cursor.execute("SELECT DISTINCT brand as name FROM products WHERE category_id = %s AND approval_status = 'approved' AND is_active = TRUE AND brand IS NOT NULL AND brand != '' ORDER BY brand ASC;", (category_id,))
+            brands = cursor.fetchall()
+            cursor.execute("SELECT CEIL(MAX(price)) as max_price FROM products WHERE category_id = %s AND approval_status = 'approved' AND is_active = TRUE", (category_id,))
+            max_price = (cursor.fetchone() or {}).get('max_price') or 50000
+        else:
+            cursor.execute("SELECT brand as name FROM products WHERE approval_status = 'approved' AND is_active = TRUE AND brand IS NOT NULL AND brand != '' GROUP BY brand ORDER BY brand ASC;")
+            brands = cursor.fetchall()
+            cursor.execute("SELECT CEIL(MAX(price)) as max_price FROM products WHERE approval_status = 'approved' AND is_active = TRUE")
+            max_price = (cursor.fetchone() or {}).get('max_price') or 50000
+
+        return jsonify({"categories": categories, "brands": brands, "max_price": max_price})
+    finally:
+        if cursor: cursor.close()
+    
+
+@auth_bp.route('/api/filters/all')
+def get_all_filters():
+    """API to get all filters for the main /products page."""
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+    try:
+        cursor.execute("SELECT c.category_id, c.name as category_name, sc.subcategory_id, sc.name as subcategory_name FROM categories c JOIN subcategories sc ON c.category_id = sc.category_id WHERE (SELECT COUNT(*) FROM products p WHERE p.subcategory_id = sc.subcategory_id AND p.approval_status = 'approved' AND p.is_active = TRUE) > 0 ORDER BY c.name ASC, sc.name ASC;")
+        category_data, categories, temp_cats = cursor.fetchall(), [], {}
+        for row in category_data:
+            cat_id = row['category_id']
+            if cat_id not in temp_cats: temp_cats[cat_id] = {"category_id": cat_id, "name": row['category_name'], "subcategories": []}
+            temp_cats[cat_id]['subcategories'].append({"subcategory_id": row['subcategory_id'], "name": row['subcategory_name']})
+        categories = list(temp_cats.values())
+        
+        cursor.execute("SELECT brand FROM products WHERE approval_status = 'approved' AND is_active = TRUE AND brand IS NOT NULL AND brand != '' GROUP BY brand ORDER BY brand ASC;")
+        brands = cursor.fetchall()
+        
+        cursor.execute("SELECT CEIL(MAX(price)) as max_price FROM products WHERE approval_status = 'approved' AND is_active = TRUE")
+        max_price = (cursor.fetchone() or {}).get('max_price') or 50000
+        return jsonify({"categories": categories, "brands": brands, "max_price": max_price})
+    finally:
+        if cursor: cursor.close()
+
+
+
+@auth_bp.route('/api/filters/category/<int:category_id>')
+def get_category_filters(category_id):
+    """API to get filters specific to a single category."""
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+    try:
+        cursor.execute("SELECT category_id, name FROM categories WHERE category_id = %s", (category_id,))
+        category = cursor.fetchone()
+        if not category: return jsonify({"error": "Category not found"}), 404
+        cursor.execute("SELECT sc.subcategory_id, sc.name FROM subcategories sc WHERE sc.category_id = %s AND (SELECT COUNT(*) FROM products p WHERE p.subcategory_id = sc.subcategory_id AND p.approval_status = 'approved' AND p.is_active = TRUE) > 0 ORDER BY sc.name ASC", (category_id,))
+        category['subcategories'] = cursor.fetchall()
+        cursor.execute("SELECT DISTINCT brand as name FROM products WHERE category_id = %s AND approval_status = 'approved' AND is_active = TRUE AND brand IS NOT NULL AND brand != '' ORDER BY brand ASC;", (category_id,))
+        brands = cursor.fetchall()
+        cursor.execute("SELECT CEIL(MAX(price)) as max_price FROM products WHERE category_id = %s AND approval_status = 'approved' AND is_active = TRUE", (category_id,))
+        max_price = (cursor.fetchone() or {}).get('max_price') or 50000
+        return jsonify({"categories": [category], "brands": brands, "max_price": max_price})
+    finally:
+        if cursor: cursor.close()
 
 
 @auth_bp.route('/category/<int:category_id>')
 @auth_bp.route('/category/<int:category_id>/<int:subcategory_id>')
 def category_products_page(category_id, subcategory_id=None):
     """
-    Renders the main product listing page for a given category or subcategory.
-    It fetches the necessary filter data to build the sidebar.
+    Renders the product listing page shell for a specific category.
+    This function signature is now CORRECTED to accept the optional subcategory_id.
     """
     db = get_db()
     cursor = db.cursor(dictionary=True)
     try:
-        # Fetch the main category's name for the page title
-        cursor.execute("SELECT name FROM categories WHERE category_id = %s", (category_id,))
+        cursor.execute("SELECT name, category_id FROM categories WHERE category_id = %s", (category_id,))
         category = cursor.fetchone()
         if not category:
             flash("Category not found.", "danger")
             return redirect(url_for('auth.homepage'))
-
-        # Fetch all subcategories within this main category for the filter sidebar
-        cursor.execute("""
-            SELECT sc.subcategory_id, sc.name, COUNT(p.product_id) as product_count
-            FROM subcategories sc
-            JOIN products p ON sc.subcategory_id = p.subcategory_id
-            WHERE sc.category_id = %s AND p.approval_status = 'approved' AND p.is_active = TRUE
-            GROUP BY sc.subcategory_id, sc.name
-            HAVING product_count > 0
-            ORDER BY sc.name ASC;
-        """, (category_id,))
-        subcategories = cursor.fetchall()
         
-        # Fetch the max price within this category for the price slider
-        cursor.execute("""
-            SELECT CEIL(MAX(price)) as max_price FROM products 
-            WHERE category_id = %s AND approval_status = 'approved' AND is_active = TRUE
-        """, (category_id,))
-        max_price_result = cursor.fetchone()
-        max_price = max_price_result['max_price'] if max_price_result and max_price_result['max_price'] else 50000
-
+        # Pass both category and initial subcategory to the template for the JS to use
         return render_template(
             'all_products.html', 
             category=category,
-            subcategories=subcategories,
-            max_price=max_price,
-            # Pass the initial subcategory ID to the template if it was in the URL
             initial_subcategory_id=subcategory_id
         )
     finally:
         if cursor: cursor.close()
 
 
-# @auth_bp.route('/api/category_products')
-# def category_products_api():
-#     """
-#     API endpoint that performs the actual filtering and sorting of products
-#     for a specific category page.
-#     """
-#     db = get_db()
-#     cursor = db.cursor(dictionary=True)
-#     try:
-#         # --- GATHER ALL FILTER PARAMETERS ---
-#         category_id = request.args.get('category_id', type=int)
-#         subcategory_ids = request.args.getlist('subcategory')
-#         min_price = request.args.get('min_price', type=float, default=0)
-#         max_price = request.args.get('max_price', type=float)
-#         sort_by = request.args.get('sort', 'newest')
-
-#         if not category_id:
-#             return jsonify({"error": "Category ID is required."}), 400
-
-#         # --- BUILD THE SQL QUERY DYNAMICALLY ---
-#         conditions = ["p.approval_status = 'approved'", "p.is_active = TRUE", "p.category_id = %s"]
-#         params = [category_id]
-
-#         if subcategory_ids:
-#             sc_placeholders = ', '.join(['%s'] * len(subcategory_ids))
-#             conditions.append(f"p.subcategory_id IN ({sc_placeholders})")
-#             params.extend(subcategory_ids)
-
-#         if min_price is not None: conditions.append("p.price >= %s"); params.append(min_price)
-#         if max_price is not None: conditions.append("p.price <= %s"); params.append(max_price)
-            
-#         order_clause = "ORDER BY p.created_at DESC" # Default
-#         if sort_by == 'price_asc': order_clause = "ORDER BY p.price ASC"
-#         elif sort_by == 'price_desc': order_clause = "ORDER BY p.price DESC"
-            
-#         where_clause = " WHERE " + " AND ".join(conditions)
-        
-#         base_query = f"""
-#             FROM products p
-#             LEFT JOIN (
-#                 SELECT product_id, image_url FROM product_images WHERE is_primary = TRUE
-#             ) pi ON p.product_id = pi.product_id
-#             {where_clause}
-#         """
-        
-#         count_query = f"SELECT COUNT(DISTINCT p.product_id) as total {base_query}"
-#         data_query = f"SELECT DISTINCT p.product_id, p.name, p.price, pi.image_url {base_query} {order_clause}"
-        
-#         paginated_result = execute_paginated_query(data_query, tuple(params), count_query, tuple(params))
-#         return jsonify(paginated_result)
-
-#     except Exception as e:
-#         current_app.logger.error(f"Error in category products API: {e}", exc_info=True)
-#         return jsonify({"error": "An error occurred during search."}), 500
-#     finally:
-#         if cursor: cursor.close()
 @auth_bp.route("/api/products/category/<int:category_id>")
 def category_products_api(category_id):
     """
