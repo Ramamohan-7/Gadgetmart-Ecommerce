@@ -642,7 +642,7 @@ def order_detail(order_id):
             return redirect(url_for('buyer.orders'))
 
         cursor.execute("""
-            SELECT oi.quantity, oi.price, p.name, pi.image_url
+            SELECT oi.quantity, oi.total_price, p.name, pi.image_url
             FROM order_items oi
             JOIN products p ON oi.product_id = p.product_id
             LEFT JOIN (

@@ -285,6 +285,7 @@ def get_user_management_stats():
             "activationRequests": reactivation_stats.get('totalRequests', 0) or 0, "sellerActivation": reactivation_stats.get('sellerRequests', 0) or 0,
             "buyerActivation": reactivation_stats.get('buyerRequests', 0) or 0,
         }
+        print("###################",stats)
         return jsonify({"stats": stats})
     except Exception as e:
         current_app.logger.error(f"Error fetching user stats: {e}")

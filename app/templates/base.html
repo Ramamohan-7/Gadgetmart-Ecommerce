@@ -84,7 +84,7 @@
                         {% if session.loggedin %}
                         <div class="user-profile-dropdown nav-item-dropdown">
                             <a href="#" class="user-profile-trigger">
-                                <img src="{{ url_for('static', filename='images/default-avatar.jpg') }}"
+                                <img src="{{ url_for('static', filename=session.get('profile_image', 'images/default-avatar.jpg')) }}"
                                     alt="User Avatar" class="profile-pic">
                                 <span class="user-name-desktop">{{ session.full_name.split()[0] }}</span>
                                 <i class="bi bi-chevron-down"></i>

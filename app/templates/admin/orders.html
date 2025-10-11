@@ -1,4 +1,4 @@
-{% extends "seller/base3.html" %}
+{% extends "admin/base2.html" %}
 {% block title %}My Orders{% endblock %}
 
 {% block styles %}
@@ -269,7 +269,8 @@
 <script>
     (function () {
         'use strict';
-        // State and Modal initialization (no changes)
+        
+        // --- Core State and Modal Initialization ---
         const tableStates = { new: { page: 1, limit: 5 }, progress: { page: 1, limit: 5 }, cancellations: { page: 1, limit: 5 }, refunds: { page: 1, limit: 5 } };
         let activeTable = 'new';
         let currentOrderData = [];
@@ -277,54 +278,195 @@
         const confirmModal = new bootstrap.Modal(document.getElementById('confirmModal'));
         const reasonModal = new bootstrap.Modal(document.getElementById('reasonModal'));
         let currentAction = null;
+        
+        // --- HELPER FUNCTION: Safely get element and attach listener ---
+        const setupButtonListener = (id, handler) => {
+            const button = document.getElementById(id);
+            if (button) {
+                button.addEventListener('click', handler);
+            } else {
+                console.warn(`Element with ID '${id}' not found. Cannot attach listener.`);
+            }
+        };
 
-        // Core Functions: initializePage, loadAllData, loadStats, etc. (no changes)
+        // Core Functions: initializePage, loadAllData, loadStats, etc. (mostly unchanged logic)
         function initializePage() {
-            document.getElementById('confirmActionBtn').addEventListener('click', () => { if (currentAction) currentAction(); confirmModal.hide(); });
-            document.getElementById('confirmRejectBtn').addEventListener('click', handleReasonSubmit);
-            document.getElementById('stats-container').addEventListener('click', handleStatCardClick);
+            // FIX: Use the correct ID 'confirmActionBtn' for the general confirmation modal
+            setupButtonListener('confirmActionBtn', () => { 
+                if (currentAction) currentAction(); 
+                confirmModal.hide(); 
+            });
+            
+            // FIX: Use the correct ID 'confirmReasonSubmit' for the reason modal submit button
+            setupButtonListener('confirmReasonSubmit', handleReasonSubmit);
+            
+            setupButtonListener('stats-container', handleStatCardClick);
+
+            // Ensure only the default active table is shown initially
+            document.querySelectorAll('.data-table').forEach(t => t.style.display = 'none');
+            const defaultTable = document.getElementById(`${activeTable}TableCard`);
+            if (defaultTable) defaultTable.style.display = 'block';
+
             loadAllData();
         }
+        
         async function loadAllData() { await Promise.all([loadStats(), fetchTableData(activeTable)]); }
-        async function loadStats() { try { const response = await fetch('/seller/api/orders/stats'); const stats = await response.json(); const container = document.getElementById('stats-container'); container.innerHTML = `<div class="stat-card animated-card" data-table="new"><div class="stat-icon pending"><i class="bi bi-bell-fill"></i></div><div><div class="stat-label">New Requests</div><div class="stat-value">${stats.pendingRequests}</div></div></div><div class="stat-card animated-card" data-table="progress"><div class="stat-icon total"><i class="bi bi-truck"></i></div><div><div class="stat-label">In-Progress</div><div class="stat-value">${stats.pendingDelivery}</div><div class="stat-subtext mt-1">Delivered: ${stats.delivered}</div></div></div><div class="stat-card animated-card" data-table="cancellations"><div class="stat-icon low-stock"><i class="bi bi-x-octagon-fill"></i></div><div><div class="stat-label">Cancellations</div><div class="stat-value text-danger">${stats.cancellationRequests}</div></div></div><div class="stat-card animated-card" data-table="refunds"><div class="stat-icon active"><i class="bi bi-arrow-counterclockwise"></i></div><div><div class="stat-label">Refunds</div><div class="stat-value text-info">${stats.refundRequests}</div><div class="stat-subtext mt-1">Processed: ${stats.refundsProcessed}</div></div></div>`; container.querySelectorAll('.animated-card').forEach((el, i) => { setTimeout(() => { el.style.opacity = '1'; el.style.transform = 'translateY(0)'; }, i * 100); }); updateActiveStatCard(); } catch (e) { console.error("Failed to load stats:", e); } }
-        async function fetchTableData(tableName) { const state = tableStates[tableName]; const url = `/seller/api/orders/table?type=${tableName}&page=${state.page}&limit=${state.limit}`; const tbody = document.querySelector(`#${tableName}TableCard tbody`); if (!tbody) return; tbody.innerHTML = `<tr><td colspan="5" class="text-center p-4"><div class="spinner-border spinner-border-sm"></div></td></tr>`; try { const response = await fetch(url); const result = await response.json(); renderTable(tableName, result.data, result.pagination); } catch (e) { tbody.innerHTML = `<tr><td colspan="5" class="text-center p-4 text-danger">Could not load orders.</td></tr>`; } }
-        function updateActiveStatCard() { document.querySelectorAll('.stat-card').forEach(c => c.classList.remove('active-stat')); const activeCard = document.querySelector(`.stat-card[data-table="${activeTable}"]`); if (activeCard) activeCard.classList.add('active-stat'); }
-        function handleStatCardClick(event) { const card = event.target.closest('.stat-card'); if (card && card.dataset.table && activeTable !== card.dataset.table) { activeTable = card.dataset.table; document.querySelectorAll('.data-table').forEach(t => t.style.display = 'none'); document.getElementById(`${activeTable}TableCard`).style.display = 'block'; updateActiveStatCard(); fetchTableData(activeTable); } }
-        async function performApiAction(endpoint, payload) { try { const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Action failed'); alert(result.message || 'Action successful!'); await loadAllData(); } catch (error) { console.error('API Action Failed:', error); alert(`Error: ${error.message}`); } }
-        function handleReasonSubmit() { const reasonInput = document.getElementById('rejectionReasonInput'); const reason = reasonInput.value.trim(); if (!reason) { reasonInput.classList.add('is-invalid'); return; } reasonInput.classList.remove('is-invalid'); if (currentAction) currentAction(reason); reasonModal.hide(); }
+        
+        async function loadStats() { 
+            try { 
+                const response = await fetch('/admin/api/order_stats'); 
+                const stats = await response.json(); 
+                const container = document.getElementById('stats-container'); 
+                
+                // If the stats API fails, it returns error or empty, render fallback
+                if (stats.error) throw new Error(stats.error);
+                
+                container.innerHTML = `<div class="stat-card animated-card" data-table="new"><div class="stat-icon pending"><i class="bi bi-bell-fill"></i></div><div><div class="stat-label">New Requests</div><div class="stat-value">${stats.notProcessed}</div></div></div><div class="stat-card animated-card" data-table="progress"><div class="stat-icon total"><i class="bi bi-truck"></i></div><div><div class="stat-label">In-Progress</div><div class="stat-value">${stats.pendingForDelivery}</div><div class="stat-subtext mt-1">Delivered: ${stats.deliveredOrders}</div></div></div><div class="stat-card animated-card" data-table="cancellations"><div class="stat-icon low-stock"><i class="bi bi-x-octagon-fill"></i></div><div><div class="stat-label">Cancellations</div><div class="stat-value text-danger">${stats.cancelledOrders}</div></div></div><div class="stat-card animated-card" data-table="refunds"><div class="stat-icon active"><i class="bi bi-arrow-counterclockwise"></i></div><div><div class="stat-label">Refunds</div><div class="stat-value text-info">${stats.refundsProcessed}</div><div class="stat-subtext mt-1">Total Requests: ${stats.cancelledOrders}</div></div></div>`; 
+                
+                container.querySelectorAll('.animated-card').forEach((el, i) => { setTimeout(() => { el.style.opacity = '1'; el.style.transform = 'translateY(0)'; }, i * 100); }); 
+                updateActiveStatCard(); 
+            } catch (e) { 
+                console.error("Failed to load stats:", e); 
+                document.getElementById('stats-container').innerHTML = `<p class="text-danger">Failed to load statistics.</p>`;
+            } 
+        }
+        
+        async function fetchTableData(tableName) { 
+            const state = tableStates[tableName]; 
+            const url = `/admin/api/orders_table?filter=${tableName}&page=${state.page}&limit=${state.limit}`; 
+            const tbody = document.querySelector(`#${tableName}TableCard tbody`); 
+            const thead = document.querySelector(`#${tableName}TableCard thead`); 
+
+            if (!tbody) return; 
+
+            // Clear tables that aren't active to prevent flicker
+            document.querySelectorAll('.data-table:not(#newTableCard, #progressTableCard, #cancellationsTableCard, #refundsTableCard)').forEach(t => t.style.display = 'none');
+            document.getElementById(`${tableName}TableCard`).style.display = 'block';
+
+            tbody.innerHTML = `<tr><td colspan="${thead ? thead.querySelector('tr')?.children.length || 5 : 5}" class="text-center p-4"><div class="spinner-border spinner-border-sm"></div></td></tr>`; 
+            
+            try { 
+                const response = await fetch(url); 
+                const result = await response.json(); 
+                currentOrderData = result.data || [];
+                renderTable(tableName, result.data, result.pagination); 
+            } catch (e) { 
+                tbody.innerHTML = `<tr><td colspan="${thead ? thead.querySelector('tr')?.children.length || 5 : 5}" class="text-center p-4 text-danger">Could not load orders.</td></tr>`; 
+            } 
+        }
+        
+        function updateActiveStatCard() { 
+            document.querySelectorAll('.stat-card').forEach(c => c.classList.remove('active-stat')); 
+            const activeCard = document.querySelector(`.stat-card[data-table="${activeTable}"]`); 
+            if (activeCard) activeCard.classList.add('active-stat'); 
+        }
+        
+        function handleStatCardClick(event) { 
+            const card = event.target.closest('.stat-card'); 
+            if (card && card.dataset.table && activeTable !== card.dataset.table) { 
+                activeTable = card.dataset.table; 
+                document.querySelectorAll('.data-table').forEach(t => t.style.display = 'none'); 
+                document.getElementById(`${activeTable}TableCard`).style.display = 'block'; 
+                updateActiveStatCard(); 
+                fetchTableData(activeTable); 
+            } 
+        }
+        
+        async function performApiAction(endpoint, payload, reload = true) { 
+            try { 
+                const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); 
+                const result = await response.json(); 
+                if (!response.ok) throw new Error(result.error || 'Action failed'); 
+                alert(result.message || 'Action successful!'); 
+                if (reload) await loadAllData(); 
+            } catch (error) { 
+                console.error('API Action Failed:', error); 
+                alert(`Error: ${error.message}`); 
+            } 
+        }
+        
+        function handleReasonSubmit() { 
+            const reasonInput = document.getElementById('reasonInput'); 
+            const reason = reasonInput.value.trim(); 
+            if (!reason) { 
+                reasonInput.classList.add('is-invalid'); 
+                return; 
+            } 
+            reasonInput.classList.remove('is-invalid'); 
+            if (currentAction) currentAction(reason); 
+            reasonModal.hide(); 
+        }
+        
         const escapeJs = (str) => String(str).replace(/'/g, "\\'").replace(/"/g, '\\"');
 
         // Modal Handler
         window.showOrderDetailsModal = (orderId) => {
-            const order = currentOrderData.find(o => o.order_id === orderId);
-            if (!order) return;
-            document.getElementById('orderDetailsModalLabel').textContent = `Order Details #${order.order_number}`;
-            document.getElementById('modal-buyer-name').textContent = order.buyer_name;
-            document.getElementById('modal-shipping-address').textContent = order.shipping_address;
-            document.getElementById('modal-order-date').textContent = `Placed on: ${order.order_date}`;
-            document.getElementById('modal-order-total').textContent = `Total: ₹${parseFloat(order.total_amount).toFixed(2)}`;
-            const itemList = document.getElementById('modal-item-list');
-
-            // --- THIS IS THE FIX for showing the image ---
-            itemList.innerHTML = order.items && order.items.length > 0
-                ? order.items.map(item => {
-                    const imageUrl = item.image_url ? `/static/images/product_images/${item.image_url}` : '/static/images/placeholder.png';
-                    return `<li><img src="${imageUrl}" alt=""><div><strong>${item.quantity}x</strong> ${item.product_name}</div></li>`;
-                }).join('')
-                : '<li>No item details available.</li>';
-
-            document.getElementById('modal-details-btn').href = `/seller/order/${order.order_id}`;
-            orderDetailsModal.show();
+            // NOTE: Order API must be called to get item details, as order_table API only returns summary.
+            // Simplified here: Fetch full order details dynamically for the modal
+            fetch(`/admin/api/order/${orderId}`)
+                .then(r => r.json())
+                .then(order => {
+                    if (order.error) {
+                        alert(order.error);
+                        return;
+                    }
+                    document.getElementById('orderDetailsModalLabel').textContent = `Order Details #${order.order_id}`;
+                    document.getElementById('modal-buyer-name').textContent = `Buyer: ${order.buyer_name}`;
+                    document.getElementById('modal-shipping-address').textContent = order.shipping_address;
+                    document.getElementById('modal-order-date').textContent = `Placed on: ${order.order_date}`;
+                    document.getElementById('modal-order-total').textContent = `Total: ₹${parseFloat(order.total_amount).toFixed(2)}`;
+                    
+                    const itemList = document.getElementById('modal-item-list');
+                    itemList.innerHTML = order.items && order.items.length > 0
+                        ? order.items.map(item => {
+                            const imageUrl = item.image_url ? `/static/images/product_images/${item.image_url}` : '{{ url_for("static", filename="images/placeholder.png") }}';
+                            return `<li><img src="${imageUrl}" alt=""><div><strong>${item.quantity}x</strong> ${item.product_name}</div></li>`;
+                        }).join('')
+                        : '<li>No item details available.</li>';
+        
+                    // Assuming you have a full order detail page route '/admin/order_detail/<id>'
+                    document.getElementById('modal-details-btn').href = `{{ url_for('admin.view_all_orders') }}/${order.order_id}`;
+                    orderDetailsModal.show();
+                })
+                .catch(e => alert("Could not fetch full order details."));
         };
 
-        // Event Handlers for Buttons
-        window.handleConfirm = (event, orderId, buyerName) => { event.stopPropagation(); document.getElementById('confirmModalLabel').textContent = 'Confirm Order'; document.getElementById('confirmModalBody').textContent = `This will reduce stock and notify the buyer. Confirm order #${orderId}?`; currentAction = () => performApiAction('/seller/api/order/confirm', { orderId }); confirmModal.show(); };
-        window.handleReject = (event, orderId) => { event.stopPropagation(); document.getElementById('reasonModalLabel').textContent = `Reason for Rejecting Order #${orderId}`; currentAction = (reason) => performApiAction('/seller/api/order/handle_cancellation', { orderId, approved: false, reason }); reasonModal.show(); };
-        window.handleStatusUpdate = (event, orderId) => { event.stopPropagation(); const newStatus = event.target.value; if (!newStatus) return; performApiAction('/seller/api/order/update_delivery', { orderId, status: newStatus }); };
-        window.handleApproveCancellation = (event, orderId) => { event.stopPropagation(); document.getElementById('confirmModalLabel').textContent = 'Approve Cancellation'; document.getElementById('confirmModalBody').textContent = `Approve cancellation for order #${orderId}? This will restock items and mark the order for refund.`; currentAction = () => performApiAction('/seller/api/order/handle_cancellation', { orderId, approved: true }); confirmModal.show(); };
-        window.handleProcessRefund = (event, orderId) => { event.stopPropagation(); document.getElementById('confirmModalLabel').textContent = 'Process Refund'; document.getElementById('confirmModalBody').textContent = `Process the refund for order #${orderId}? This will restore stock. This action cannot be undone.`; currentAction = () => performApiAction('/seller/api/order/process_refund', { orderId }); confirmModal.show(); };
+        // Event Handlers for Buttons (Simplified API calls)
+        window.handleConfirm = (event, orderId, buyerName) => { 
+            event.stopPropagation(); 
+            document.getElementById('confirmModalLabel').textContent = 'Confirm Order'; 
+            document.getElementById('confirmModalBody').textContent = `Confirm order #${orderId} for ${buyerName}? This will mark it as Processed.`; 
+            currentAction = () => performApiAction('/admin/api/process_order', { order_id: orderId, status: 'processed', payment_status: 'processed' }); 
+            confirmModal.show(); 
+        };
+        window.handleReject = (event, orderId) => { 
+            event.stopPropagation(); 
+            document.getElementById('reasonModalLabel').textContent = `Reason for Rejecting Order #${orderId}`; 
+            currentAction = (reason) => performApiAction('/seller/api/order/handle_cancellation', { orderId, approved: false, reason }); 
+            reasonModal.show(); 
+        };
+        window.handleStatusUpdate = (event, orderId) => { 
+            event.stopPropagation(); 
+            const newStatus = event.target.value; 
+            if (!newStatus) return; 
+            performApiAction('/admin/api/process_order', { order_id: orderId, status: newStatus, payment_status: newStatus === 'delivered' ? 'completed' : 'processed' }); 
+        };
+        window.handleApproveCancellation = (event, orderId) => { 
+            event.stopPropagation(); 
+            document.getElementById('confirmModalLabel').textContent = 'Approve Cancellation'; 
+            document.getElementById('confirmModalBody').textContent = `Approve cancellation for order #${orderId}? This will restock items and mark for refund.`; 
+            currentAction = () => performApiAction('/seller/api/order/handle_cancellation', { orderId, approved: true }); 
+            confirmModal.show(); 
+        };
+        window.handleProcessRefund = (event, orderId) => { 
+            event.stopPropagation(); 
+            document.getElementById('confirmModalLabel').textContent = 'Process Refund'; 
+            document.getElementById('confirmModalBody').textContent = `Confirm refund processed for order #${orderId}?`; 
+            currentAction = () => performApiAction('/seller/api/order/process_refund', { orderId, refund_status: 'processed' }); 
+            confirmModal.show(); 
+        };
 
-        // Table Generators
+        // Table Generators (Remains as utility functions for renderTable)
         const tableHeaderGenerators = {
             new: () => `<tr><th>Order ID</th><th>Buyer</th><th>Total</th><th>Date</th><th class="text-center">Actions</th></tr>`,
             progress: () => `<tr><th>Order ID</th><th>Buyer</th><th>Total</th><th>Status</th><th class="text-center">Update Status</th></tr>`,
@@ -333,21 +475,21 @@
         };
 
         const tableRowGenerators = {
-            // --- THIS IS THE FIX for the broken button events ---
             new: order => `<tr onclick="showOrderDetailsModal(${order.order_id})"><td>#${order.order_id}</td><td>${order.buyer_name}</td><td>₹${parseFloat(order.total_amount).toFixed(2)}</td><td>${order.order_date}</td><td class="text-center"><button class="action-btn-3d btn-confirm" title="Confirm Order" onclick="handleConfirm(event, ${order.order_id}, '${escapeJs(order.buyer_name)}')"><i class="bi bi-check-lg"></i></button><button class="action-btn-3d btn-reject" title="Reject Order" onclick="handleReject(event, ${order.order_id})"><i class="bi bi-x-lg"></i></button></td></tr>`,
             progress: order => {
                 const statusMap = { 'processed': 'bg-info text-dark', 'shipped': 'bg-primary text-white', 'delivered': 'bg-success text-white' };
                 const statusText = order.status.charAt(0).toUpperCase() + order.status.slice(1);
                 const isDelivered = order.status === 'delivered';
-                const options = `<option value="shipped" ${order.status === 'shipped' ? 'selected' : ''}>Shipped</option><option value="delivered" ${order.status === 'delivered' ? 'selected' : ''}>Delivered</option>`;
-                const control = isDelivered ? `<span class="status-badge ${statusMap[order.status] || 'bg-secondary'}">${statusText}</span>` : `<select class="form-select form-select-sm" onclick="event.stopPropagation()" onchange="handleStatusUpdate(event, ${order.order_id})"><option value="">Update...</option>${options}</select>`;
+                const options = `<option value="">Update Status...</option><option value="shipped" ${order.status === 'shipped' ? 'selected' : ''}>Shipped</option><option value="delivered" ${order.status === 'delivered' ? 'selected' : ''}>Delivered</option>`;
+                const control = isDelivered ? `<span class="status-badge ${statusMap[order.status] || 'bg-secondary'}">${statusText}</span>` : `<select class="form-select form-select-sm" onclick="event.stopPropagation()" onchange="handleStatusUpdate(event, ${order.order_id})">${options}</select>`;
                 return `<tr onclick="showOrderDetailsModal(${order.order_id})"><td>#${order.order_id}</td><td>${order.buyer_name}</td><td>₹${parseFloat(order.total_amount).toFixed(2)}</td><td><span class="status-badge ${statusMap[order.status] || 'bg-secondary'}">${statusText}</span></td><td class="text-center">${control}</td></tr>`;
             },
             cancellations: order => `<tr onclick="showOrderDetailsModal(${order.order_id})"><td>#${order.order_id}</td><td>${order.buyer_name}</td><td><span class="status-badge bg-secondary text-white">${order.status}</span></td><td>Buyer requested</td><td class="text-center"><button class="action-btn-3d btn-confirm" title="Approve" onclick="handleApproveCancellation(event, ${order.order_id})"><i class="bi bi-check-lg"></i></button><button class="action-btn-3d btn-reject" title="Reject" onclick="handleReject(event, ${order.order_id})"><i class="bi bi-x-lg"></i></button></td></tr>`,
             refunds: order => {
                 const isProcessed = order.refund_status === 'processed';
+                const refundText = order.refund_status ? order.refund_status.charAt(0).toUpperCase() + order.refund_status.slice(1) : 'Pending';
                 const actionBtn = isProcessed ? `<button class="btn btn-sm btn-success" disabled>Processed</button>` : `<button class="btn btn-sm btn-info" onclick="handleProcessRefund(event, ${order.order_id})">Process Refund</button>`;
-                return `<tr onclick="showOrderDetailsModal(${order.order_id})"><td>#${order.order_id}</td><td>${order.buyer_name}</td><td><span class="status-badge bg-danger text-white">Cancelled</span></td><td><span class="badge ${isProcessed ? 'bg-success' : 'bg-warning text-dark'}">${order.refund_status || 'Pending'}</span></td><td class="text-center">${actionBtn}</td></tr>`;
+                return `<tr onclick="showOrderDetailsModal(${order.order_id})"><td>#${order.order_id}</td><td>${order.buyer_name}</td><td><span class="status-badge bg-danger text-white">Cancelled</span></td><td><span class="badge ${isProcessed ? 'bg-success' : 'bg-warning text-dark'}">${refundText}</span></td><td class="text-center">${actionBtn}</td></tr>`;
             }
         };
 
@@ -359,10 +501,41 @@
             const tbody = tableCard.querySelector('tbody');
             const footer = tableCard.querySelector('.card-footer');
             thead.innerHTML = tableHeaderGenerators[tableName]();
-            tbody.innerHTML = data && data.length > 0 ? data.map(item => tableRowGenerators[tableName](item)).join('') : `<tr><td colspan="${thead.querySelector('tr').children.length}" class="text-center text-muted p-4">No orders here.</td></tr>`;
+            const colspan = thead.querySelector('tr').children.length;
+            tbody.innerHTML = data && data.length > 0 ? data.map(item => tableRowGenerators[tableName](item)).join('') : `<tr><td colspan="${colspan}" class="text-center text-muted p-4">No orders here.</td></tr>`;
             renderPaginationControls(tableName, pagination, footer);
         }
-        function renderPaginationControls(tableName, pagination, footer) { const { current_page, total_pages } = pagination; const state = tableStates[tableName]; let links = ''; if (total_pages > 1) { links += `<li class="page-item ${current_page === 1 ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${current_page - 1}">&laquo;</a></li>`; for (let i = 1; i <= total_pages; i++) { if (i === current_page) links += `<li class="page-item active"><a class="page-link" href="#">${i}</a></li>`; else if (Math.abs(i - current_page) < 2 || i === 1 || i === total_pages) links += `<li class="page-item"><a class="page-link" href="#" data-page="${i}">${i}</a></li>`; else if (Math.abs(i - current_page) === 2) links += `<li class="page-item disabled"><span class="page-link">...</span></li>`; } links += `<li class="page-item ${current_page === total_pages ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${current_page + 1}">&raquo;</a></li>`; } footer.innerHTML = `<div class="d-flex align-items-center gap-2"><select class="form-select form-select-sm" style="width: auto;"><option>5</option><option>10</option></select><span class="text-muted small">rows</span></div><span class="text-muted small">Page ${current_page} of ${total_pages}</span><nav><ul class="pagination pagination-sm mb-0">${links}</ul></nav>`; const limitSelect = footer.querySelector('select'); limitSelect.value = state.limit; limitSelect.addEventListener('change', (e) => { state.limit = parseInt(e.target.value, 10); state.page = 1; fetchTableData(tableName); }); footer.querySelectorAll('.page-link').forEach(link => { link.addEventListener('click', (e) => { e.preventDefault(); const newPage = parseInt(e.target.dataset.page, 10); if (newPage && state.page !== newPage) { state.page = newPage; fetchTableData(tableName); } }); }); }
+        
+        function renderPaginationControls(tableName, pagination, footer) { 
+             const { current_page, total_pages } = pagination; 
+             const state = tableStates[tableName]; 
+             let links = ''; 
+             if (total_pages > 1) { 
+                 links += `<li class="page-item ${current_page === 1 ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${current_page - 1}">&laquo;</a></li>`; 
+                 for (let i = 1; i <= total_pages; i++) { 
+                     if (i === current_page) links += `<li class="page-item active"><a class="page-link" href="#">${i}</a></li>`; 
+                     else if (Math.abs(i - current_page) < 2 || i === 1 || i === total_pages) links += `<li class="page-item"><a class="page-link" href="#" data-page="${i}">${i}</a></li>`; 
+                     else if (Math.abs(i - current_page) === 2) links += `<li class="page-item disabled"><span class="page-link">...</span></li>`; 
+                 } 
+                 links += `<li class="page-item ${current_page === total_pages ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${current_page + 1}">&raquo;</a></li>`; 
+             } 
+             footer.innerHTML = `<div class="d-flex align-items-center gap-2"><select class="form-select form-select-sm" style="width: auto;" id="${tableName}-limit-select"><option value="5">5</option><option value="10">10</option></select><span class="text-muted small">rows</span></div><span class="text-muted small">Page ${current_page} of ${total_pages}</span><nav><ul class="pagination pagination-sm mb-0">${links}</ul></nav>`; 
+             
+             const limitSelect = footer.querySelector('select'); 
+             limitSelect.value = state.limit; 
+             limitSelect.addEventListener('change', (e) => { 
+                 state.limit = parseInt(e.target.value, 10); 
+                 state.page = 1; 
+                 fetchTableData(tableName); 
+             }); 
+             footer.querySelectorAll('.page-link').forEach(link => { 
+                 link.addEventListener('click', (e) => { 
+                     e.preventDefault(); 
+                     const newPage = parseInt(e.target.dataset.page, 10); 
+                     if (newPage && state.page !== newPage) { state.page = newPage; fetchTableData(tableName); } 
+                 }); 
+             }); 
+         }
 
         initializePage();
     })();

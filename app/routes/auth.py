@@ -1,4 +1,3 @@
-# /app/routes/auth.py
 from flask import (
     Blueprint, render_template, request, redirect, url_for, flash, session,
     jsonify, current_app
@@ -222,7 +221,7 @@ def get_cities(country_code, state_code):
         db = get_db()
         cur = db.cursor(dictionary=True)
         cur.execute("SELECT city_id AS id, name FROM cities WHERE country_code=%s AND state_code=%s ORDER BY name;",
-                    (country_code, state_code))
+                     (country_code, state_code))
         rows = cur.fetchall()
         cur.close()
         return [{'id': r['id'], 'name': r['name']} for r in rows] if rows else []
@@ -556,10 +555,10 @@ def register():
                 # Send themed "pending approval" email to the new seller
                 try:
                     html_body = render_template('emails/approval_status.html',
-                                                user_name=full_name,
-                                                status='pending',
-                                                item_type='Seller Account',
-                                                reason=None) # No reason needed for initial pending status
+                                                 user_name=full_name,
+                                                 status='pending',
+                                                 item_type='Seller Account',
+                                                 reason=None) # No reason needed for initial pending status
                     send_email(
                         recipient=email,
                         subject="Gadgetmart - Seller Registration Received",
@@ -616,19 +615,19 @@ def profile():
         if role == 'seller':
             cursor.execute("""
                 SELECT u.user_id, u.full_name, u.email, u.role, u.gender, u.profile_image, u.created_at,
-                       s.business_name, s.business_address, s.business_description,
-                       s.business_country AS country_code, s.business_state AS state_code, 
-                       s.business_city AS city_name, s.business_zip_code AS zip_code,
-                       s.verification_status
+                        s.business_name, s.business_address, s.business_description,
+                        s.business_country AS country_code, s.business_state AS state_code, 
+                        s.business_city AS city_name, s.business_zip_code AS zip_code,
+                        s.verification_status
                 FROM users u LEFT JOIN sellers s ON u.user_id = s.seller_id
                 WHERE u.user_id = %s
             """, (user_id,))
         elif role == 'buyer':
             cursor.execute("""
                 SELECT u.user_id, u.full_name, u.email, u.role, u.gender, u.profile_image, u.created_at,
-                       b.default_address AS address, b.default_country AS country_code, 
-                       b.default_state AS state_code, b.default_city AS city_name, b.default_zip_code AS zip_code,
-                       (SELECT COUNT(o.order_id) FROM orders o WHERE o.buyer_id = u.user_id) as total_orders
+                        b.default_address AS address, b.default_country AS country_code, 
+                        b.default_state AS state_code, b.default_city AS city_name, b.default_zip_code AS zip_code,
+                        (SELECT COUNT(o.order_id) FROM orders o WHERE o.buyer_id = u.user_id) as total_orders
                 FROM users u LEFT JOIN buyers b ON u.user_id = b.buyer_id
                 WHERE u.user_id = %s
             """, (user_id,))
@@ -797,8 +796,8 @@ def forgot_password():
             # For this email, we also need the user's name, which we already fetched.
             user_name = user.get('full_name', 'there') # Fallback to 'there' if name is not found
             html_body = render_template('emails/otp_verification.html',
-                                        user_name=user_name,
-                                        otp=otp)
+                                         user_name=user_name,
+                                         otp=otp)
             
             # The plain-text body is still a good fallback
             plain_text_body = (
@@ -1074,7 +1073,7 @@ def search_api():
 
         # Execute paginated
         paginated_result = execute_paginated_query(data_query, tuple(params),
-                                                   count_query, tuple(params))
+                                                 count_query, tuple(params))
 
         # Similar fallback
         if paginated_result["pagination"]["total_records"] == 0 and search_query:
@@ -1118,79 +1117,33 @@ def all_products_page():
     """ Renders the product listing page shell. All data is loaded dynamically. """
     category_id = request.args.get('category', type=int)
     category = None
+    # Provide the authentication status to the template
+    user_authenticated = session.get('loggedin', False) and session.get('role') == 'buyer'
+
     if category_id:
         db = get_db()
         cursor = db.cursor(dictionary=True)
         cursor.execute("SELECT name, category_id FROM categories WHERE category_id = %s", (category_id,))
         category = cursor.fetchone()
         cursor.close()
-    return render_template('all_products.html', category=category)
+    
+    # Pass user_authenticated to the template
+    return render_template('all_products.html', category=category, user_authenticated=user_authenticated)
 
-
-# @auth_bp.route('/api/products')
-# def all_products_api():
-#     """
-#     A single, powerful API to fetch products with comprehensive filtering.
-#     Handles both the general /products page and specific category pages.
-#     """
-#     try:
-#         db = get_db()
-#         # All filters are read from request args
-#         category_id = request.args.get('category_id', type=int)
-#         subcategories = request.args.getlist('subcategory')
-#         brands = request.args.getlist('brand')
-#         rating = request.args.get('rating', type=int)
-#         min_price = request.args.get("min_price", 0, type=float)
-#         max_price = request.args.get("max_price", type=float)
-#         sort = request.args.get("sort", "newest")
-#         page = request.args.get("page", 1, type=int)
-#         limit = request.args.get("limit", 12, type=int)
-
-#         order_clause = {
-#             "newest": "ORDER BY p.created_at DESC", "price_asc": "ORDER BY p.price ASC",
-#             "price_desc": "ORDER BY p.price DESC", "rating": "ORDER BY p.rating DESC"
-#         }.get(sort, "ORDER BY p.created_at DESC")
-
-#         conditions = ["p.approval_status = 'approved'", "p.is_active = TRUE"]
-#         params = []
-
-#         if category_id:
-#             conditions.append("p.category_id = %s")
-#             params.append(category_id)
-#         if subcategories:
-#             placeholders = ', '.join(['%s'] * len(subcategories))
-#             conditions.append(f"p.subcategory_id IN ({placeholders})")
-#             params.extend(subcategories)
-#         if brands:
-#             placeholders = ', '.join(['%s'] * len(brands))
-#             conditions.append(f"p.brand IN ({placeholders})")
-#             params.extend(brands)
-#         if rating:
-#             conditions.append("p.rating >= %s")
-#             params.append(rating)
-#         if min_price is not None:
-#             conditions.append("p.price >= %s")
-#             params.append(min_price)
-#         if max_price is not None:
-#             conditions.append("p.price <= %s")
-#             params.append(max_price)
-
-#         where_clause = " WHERE " + " AND ".join(conditions)
-#         base_query = f"FROM products p LEFT JOIN (SELECT product_id, image_url FROM product_images WHERE is_primary = TRUE) pi ON p.product_id = pi.product_id {where_clause}"
-#         data_query = f"SELECT p.product_id, p.name, p.price, pi.image_url, p.rating, p.created_at {base_query} {order_clause}"
-#         count_query = f"SELECT COUNT(p.product_id) as total {base_query}"
-        
-#         paginated_result = execute_paginated_query(data_query, tuple(params), count_query, tuple(params))
-#         return jsonify(paginated_result)
-#     except Exception as e:
-#         current_app.logger.exception("FATAL ERROR in all_products_api")
-#         return jsonify({"error": "An internal server error occurred."}), 500
 
 @auth_bp.route('/api/products')
 def all_products_api():
-    """ A single, powerful API to fetch products with comprehensive filtering. """
+    """ 
+    A single, powerful API to fetch products with comprehensive filtering.
+    MODIFIED to include `is_wishlisted` flag for logged-in buyers.
+    """
     try:
-        # --- GATHER ALL FILTER PARAMETERS ---
+        db = get_db()
+        
+        # --- Wishlist Logic Setup ---
+        buyer_id = session.get('user_id') if session.get('loggedin') and session.get('role') == 'buyer' else None
+        
+        # --- Filter and Sort Parameters ---
         category_id = request.args.get('category', type=int)
         subcategories = request.args.getlist('subcategory')
         brands = request.args.getlist('brand')
@@ -1206,17 +1159,15 @@ def all_products_api():
 
         conditions, params = ["p.approval_status = 'approved'", "p.is_active = TRUE"], []
 
-        # --- THIS IS THE CORRECTED FILTERING LOGIC ---
-        # If specific subcategories are chosen, they take highest priority.
+        # --- Build WHERE Clause ---
         if subcategories:
             placeholders = ', '.join(['%s'] * len(subcategories))
             conditions.append(f"p.subcategory_id IN ({placeholders})")
             params.extend(subcategories)
-        # Otherwise, if a main category is active, filter by that.
         elif category_id:
             conditions.append("p.category_id = %s")
             params.append(category_id)
-        
+            
         if brands:
             placeholders = ', '.join(['%s'] * len(brands))
             conditions.append(f"p.brand IN ({placeholders})")
@@ -1232,24 +1183,67 @@ def all_products_api():
             params.append(max_price)
 
         where_clause = " WHERE " + " AND ".join(conditions)
-        base_query_from = f"FROM products p LEFT JOIN (SELECT product_id, image_url FROM product_images WHERE is_primary = TRUE) pi ON p.product_id = pi.product_id {where_clause}"
         
-        data_query = f"SELECT p.product_id, p.name, p.price, pi.image_url, p.rating, p.created_at {base_query_from} {order_clause}"
-        count_query = f"SELECT COUNT(p.product_id) as total {base_query_from}"
+        # --- Base Query Components ---
+        select_fields = "p.product_id, p.name, p.price, pi.image_url, p.rating, p.created_at"
+        join_clauses = """
+            FROM products p 
+            LEFT JOIN (
+                SELECT product_id, image_url FROM product_images WHERE is_primary = TRUE
+            ) pi ON p.product_id = pi.product_id
+        """
         
-        # DEFINITIVE FIX: Calling execute_paginated_query with the correct 4 arguments.
+        # --- Wishlist-Aware Query Modification ---
+        if buyer_id:
+            # Add buyer_id to params for the wishlist check
+            wishlist_join_params = [buyer_id]
+            wishlist_join_clauses = f"LEFT JOIN wishlist w ON p.product_id = w.product_id AND w.buyer_id = %s"
+            
+            # Use CASE to set the boolean flag
+            select_fields += f", CASE WHEN w.product_id IS NOT NULL THEN TRUE ELSE FALSE END AS is_wishlisted"
+            join_clauses += wishlist_join_clauses
+            
+            # Combine params for the full data query
+            full_params = wishlist_join_params + params 
+            count_params = params # Count query doesn't need wishlist join
+        else:
+            select_fields += f", FALSE AS is_wishlisted"
+            full_params = params
+            count_params = params
+
+        # --- Final Queries ---
+        base_query_from = f"{join_clauses} {where_clause}"
+        data_query = f"SELECT {select_fields} {base_query_from} {order_clause}"
+        count_query = f"SELECT COUNT(p.product_id) as total {join_clauses} {where_clause}" # Important: use base join here
+
+        # The parameter tuple for the count query must match the fields in its WHERE clause
+        # The parameter tuple for the data query must include buyer_id if used in JOIN, AND the WHERE params
+        
+        # Determine the correct parameter tuple order based on where %s placeholders are in the final query
+        if buyer_id:
+            # Data query has %s in the JOIN (buyer_id) followed by the %s in the WHERE clause (filters)
+            data_params = tuple(wishlist_join_params + params) 
+            # Count query only has %s in the WHERE clause (filters)
+            count_params = tuple(params)
+            # The count query structure needs to be simplified to avoid the wishlist join
+            count_base_query_from = f"FROM products p LEFT JOIN (SELECT product_id, image_url FROM product_images WHERE is_primary = TRUE) pi ON p.product_id = pi.product_id {where_clause}"
+            count_query = f"SELECT COUNT(p.product_id) as total {count_base_query_from}"
+        else:
+            data_params = tuple(params)
+            count_params = tuple(params)
+
+
         paginated_result = execute_paginated_query(
-            data_query, 
-            tuple(params), 
+            data_query,  
+            data_params, 
             count_query, 
-            tuple(params)
+            count_params
         )
         
         return jsonify(paginated_result)
     except Exception as e:
         current_app.logger.exception("FATAL ERROR in all_products_api")
         return jsonify({"error": "An internal server error occurred."}), 500
-
 
     
 @auth_bp.route('/api/filters')
@@ -1338,6 +1332,8 @@ def category_products_page(category_id, subcategory_id=None):
     """
     db = get_db()
     cursor = db.cursor(dictionary=True)
+    # Provide the authentication status to the template
+    user_authenticated = session.get('loggedin', False) and session.get('role') == 'buyer'
     try:
         cursor.execute("SELECT name, category_id FROM categories WHERE category_id = %s", (category_id,))
         category = cursor.fetchone()
@@ -1349,7 +1345,8 @@ def category_products_page(category_id, subcategory_id=None):
         return render_template(
             'all_products.html', 
             category=category,
-            initial_subcategory_id=subcategory_id
+            initial_subcategory_id=subcategory_id,
+            user_authenticated=user_authenticated
         )
     finally:
         if cursor: cursor.close()
@@ -1417,53 +1414,6 @@ def category_products_api(category_id):
         page, limit
     )
     return jsonify(paginated_result)
-
-# @auth_bp.route('/product/<int:product_id>')
-# def product_detail_page(product_id):
-#     """
-#     Renders the detailed view of a single product for any user.
-#     """
-#     db = get_db()
-#     cursor = db.cursor(dictionary=True)
-#     try:
-#         # Fetch the core product details, joining to get seller and category names
-#         cursor.execute("""
-#             SELECT p.*, u.full_name as seller_name, c.name as category_name, sc.name as subcategory_name
-#             FROM products p
-#             JOIN users u ON p.seller_id = u.user_id
-#             JOIN subcategories sc ON p.subcategory_id = sc.subcategory_id
-#             JOIN categories c ON p.category_id = c.category_id
-#             WHERE p.product_id = %s AND p.approval_status = 'approved' AND p.is_active = TRUE
-#         """, (product_id,))
-#         product = cursor.fetchone()
-        
-#         # If product not found or not approved, redirect to a safe page
-#         if not product:
-#             flash('Product not found or is currently unavailable.', 'warning')
-#             return redirect(url_for('main.all_products_page'))
-
-#         # Fetch all images for this product, primary first
-#         cursor.execute("""
-#             SELECT image_url, is_primary FROM product_images 
-#             WHERE product_id = %s ORDER BY is_primary DESC, display_order ASC
-#         """, (product_id,))
-#         images = cursor.fetchall()
-        
-#         # Fetch all specifications for this product
-#         cursor.execute("""
-#             SELECT spec_key, spec_value FROM product_specifications 
-#             WHERE product_id = %s ORDER BY display_order ASC
-#         """, (product_id,))
-#         specifications = cursor.fetchall()
-        
-#         # Pass all data to a new, shared template
-#         return render_template('shared/product_detail.html', product=product, images=images, specifications=specifications)
-#     except Exception as e:
-#         current_app.logger.error(f"Error fetching product detail for product {product_id}: {e}", exc_info=True)
-#         flash("Could not retrieve the product details.", "danger")
-#         return redirect(url_for('auth.all_products_page'))
-#     finally:
-#         if cursor: cursor.close()
 
 @auth_bp.route('/product/<int:product_id>')
 def product_detail_page(product_id):

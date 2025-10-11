@@ -1,7 +1,7 @@
 {% if session.get('role') == 'admin'  %}
     {% extends "admin/base2.html" %}  
 {% elif session.get('role') == 'buyer' %}
-    {% extends "base4.html" %}
+    {% extends "buyer/base4.html" %}
 {% else %}
     {% extends "seller/base3.html" %}      
 {% endif %}
